@@ -18,6 +18,10 @@ Next version
   +00:53 for Europe/Copenhagen).
 - Fixed the media library's ZIP import losing the categories of media files
   stored in a FeinCMS export.
+- **Security:** The media library's ZIP export adds a random part to the file
+  name; before, the name only consisted of the site's domain and the date, so
+  anyone could guess the URL of an export in the publicly served
+  ``MEDIA_ROOT``.
 
 v26.12.1 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~
