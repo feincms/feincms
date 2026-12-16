@@ -18,6 +18,7 @@ from django.conf import settings as django_settings
 from django.core.files.base import ContentFile
 from django.template.defaultfilters import slugify
 from django.utils import timezone
+from django.utils.crypto import get_random_string
 
 from .models import Category, MediaFile, MediaFileTranslation
 
@@ -249,12 +250,11 @@ def import_zipfile(
 # ------------------------------------------------------------------------
 def export_zipfile(site, queryset):
     now = timezone.now()
-    zip_name = "export_%s_%04d%02d%02d.zip" % (
-        slugify(site.domain),
-        now.year,
-        now.month,
-        now.day,
-    )
+    # The export lands in MEDIA_ROOT, which is usually publicly served. The
+    # random part (25 chars of a-z0-9, about 129 bits) makes the URL
+    # unguessable; only the admin user who is redirected there learns it.
+    nonce = get_random_string(25, "abcdefghijklmnopqrstuvwxyz0123456789")
+    zip_name = f"export_{slugify(site.domain)}_{now:%Y%m%d}_{nonce}.zip"
 
     with zipfile.ZipFile(
         os.path.join(django_settings.MEDIA_ROOT, zip_name), "w", allowZip64=True

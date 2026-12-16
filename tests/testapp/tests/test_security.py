@@ -209,7 +209,8 @@ class MediaLibraryZipImportTest(TestCase):
         )
         self.assertEqual(response.status_code, 302)
         name = response["Location"].rsplit("/", 1)[-1]
-        self.assertTrue(name.startswith("export_"))
+        # Not guessable: the name ends in about 129 random bits
+        self.assertRegex(name, r"^export_[\w-]+_\d{8}_[a-z0-9]{25}\.zip$")
 
         with zipfile.ZipFile(os.path.join(self.media_root, name)) as z:
             self.assertEqual(z.namelist(), [mediafile.file.name])

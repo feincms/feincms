@@ -30,6 +30,10 @@ Next version
   were joined with ``\``.
 - The media library's ZIP import reads every entry of an archive with
   duplicate file names; before, all of them got the content of the last one.
+- **Security:** The media library's ZIP export adds a random part to the file
+  name; before, the name only consisted of the site's domain and the date, so
+  anyone could guess the URL of an export in the publicly served
+  ``MEDIA_ROOT``.
 
 v26.12.1 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~
