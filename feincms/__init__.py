@@ -1,4 +1,4 @@
-__version__ = "26.10.1"
+__version__ = "26.12.1"
 VERSION = tuple(int(part) for part in __version__.split("."))
 
 

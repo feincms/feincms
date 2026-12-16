@@ -6,6 +6,9 @@ Change log
 Next version
 ~~~~~~~~~~~~
 
+v26.12.1 (2026-12-16)
+~~~~~~~~~~~~~~~~~~~~~
+
 - **Security:** Page titles and category names are escaped in the admin's
   list filters; before, a user who could edit them could inject HTML and
   JavaScript into the changelists of other admin users (#753).
