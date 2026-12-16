@@ -3,7 +3,8 @@
 
 
 import doctest
-from datetime import datetime
+import zoneinfo
+from datetime import datetime, timedelta
 
 from django.test import TestCase
 from django.utils.encoding import force_str
@@ -82,15 +83,23 @@ class UtilsTest(TestCase):
 # ------------------------------------------------------------------------
 class TimezoneTest(TestCase):
     def test_granular_now_dst_transition(self):
+        # 02:10 is ambiguous (DST ends at 03:00). Must not raise (pytz raises
+        # AmbiguousTimeError without is_dst) and resolve to the first
+        # occurrence (CEST).
+        zones = [zoneinfo.ZoneInfo("Europe/Copenhagen")]
         try:
-            import pytz
+            import pytz  # optional
         except ModuleNotFoundError:
-            return
+            pass
+        else:
+            zones.append(pytz.timezone("Europe/Copenhagen"))
 
-        # Should not raise an exception
         d = datetime(2016, 10, 30, 2, 10)
-        tz = pytz.timezone("Europe/Copenhagen")
-        granular_now(d, default_tz=tz)
+        for tz in zones:
+            with self.subTest(tz=tz):
+                g = granular_now(d, default_tz=tz)
+                self.assertEqual((g.hour, g.minute), (2, 10))
+                self.assertEqual(g.utcoffset(), timedelta(hours=2))
 
     def test_granular_now_rounding(self):
         d = datetime(2016, 1, 3, 1, 13)
