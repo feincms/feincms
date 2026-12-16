@@ -1,4 +1,5 @@
 import io
+import json
 import os
 import shutil
 import tempfile
@@ -122,6 +123,29 @@ class MediaLibraryZipImportTest(TestCase):
                 feincms_settings.FEINCMS_MEDIALIBRARY_UPLOAD_TO.split("%")[0]
             )
         )
+
+    def test_export(self):
+        import_zipfile(None, False, self.zipfile("first.txt"))
+        mediafile = MediaFile.objects.get()
+        category = Category.objects.create(title="Category", slug="category")
+        mediafile.categories.add(category)
+
+        response = self.client.post(
+            "/admin/medialibrary/mediafile/",
+            {
+                "action": "save_as_zipfile",
+                "_selected_action": [mediafile.pk],
+                "index": 0,
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        name = response["Location"].rsplit("/", 1)[-1]
+        self.assertTrue(name.startswith("export_"))
+
+        with zipfile.ZipFile(os.path.join(self.media_root, name)) as z:
+            self.assertEqual(z.namelist(), [mediafile.file.name])
+            self.assertEqual(z.read(mediafile.file.name), b"content")
+            self.assertEqual(json.loads(z.comment)["categories"][0]["slug"], "category")
 
 
 class MediaLibraryActionPermissionsTest(TestCase):

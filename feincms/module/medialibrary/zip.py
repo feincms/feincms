@@ -163,9 +163,15 @@ def export_zipfile(site, queryset):
         now.day,
     )
 
-    zip_data = open(os.path.join(django_settings.MEDIA_ROOT, zip_name), "w")
-    zip_file = zipfile.ZipFile(zip_data, "w", allowZip64=True)
+    with zipfile.ZipFile(
+        os.path.join(django_settings.MEDIA_ROOT, zip_name), "w", allowZip64=True
+    ) as zip_file:
+        _write_export(zip_file, queryset)
 
+    return zip_name
+
+
+def _write_export(zip_file, queryset):
     # Save the used categories in the zip file's global comment
     used_categories = set()
     for mf in queryset:
@@ -185,7 +191,7 @@ def export_zipfile(site, queryset):
             for cat in used_categories
         ],
     }
-    zip_file.comment = json.dumps(info)
+    zip_file.comment = json.dumps(info).encode()
 
     for mf in queryset:
         ctime = time.localtime(os.stat(mf.file.path).st_ctime)
@@ -204,7 +210,7 @@ def export_zipfile(site, queryset):
             }
         )
 
-        with open(mf.file.path) as file_data:
+        with open(mf.file.path, "rb") as file_data:
             zip_info = zipfile.ZipInfo(
                 filename=mf.file.name,
                 date_time=(
@@ -216,10 +222,8 @@ def export_zipfile(site, queryset):
                     ctime.tm_sec,
                 ),
             )
-            zip_info.comment = info
+            zip_info.comment = info.encode()
             zip_file.writestr(zip_info, file_data.read())
-
-    return zip_name
 
 
 # ------------------------------------------------------------------------
