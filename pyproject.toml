@@ -1,3 +1,61 @@
+[build-system]
+build-backend = "hatchling.build"
+requires = [
+  "hatchling",
+]
+
+[project]
+name = "feincms"
+description = "Django-based Page CMS and CMS building toolkit."
+readme = "README.rst"
+license = "BSD-3-Clause"
+license-files = [ "LICENSE" ]
+authors = [
+  { name = "Matthias Kestenholz", email = "mk@feinheit.ch" },
+]
+requires-python = ">=3.10"
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Environment :: Web Environment",
+  "Framework :: Django",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
+  "Programming Language :: Python :: Implementation :: CPython",
+  "Topic :: Internet :: WWW/HTTP :: Dynamic Content",
+  "Topic :: Software Development",
+  "Topic :: Software Development :: Libraries :: Application Frameworks",
+]
+dynamic = [
+  "version",
+]
+dependencies = [
+  "django>=3.2",
+  "django-mptt>=0.7.1",
+  "pillow>=2",
+]
+optional-dependencies.tests = [
+  "coverage",
+]
+urls.Homepage = "https://github.com/feincms/feincms/"
+
+[tool.hatch]
+version.path = "feincms/__init__.py"
+build.targets.wheel.packages = [ "feincms" ]
+build.targets.sdist.include = [
+  "/feincms",
+  "/AUTHORS",
+  "/CHANGELOG.rst",
+  "/CONTRIBUTING.rst",
+]
+
 [tool.ruff]
 target-version = "py310"
 fix = true
@@ -85,3 +143,8 @@ lint.per-file-ignores."tests/*" = [
 lint.isort.combine-as-imports = true
 lint.isort.lines-after-imports = 2
 lint.mccabe.max-complexity = 15
+
+[tool.coverage]
+run.include = [ "*feincms*" ]
+run.omit = [ "*.tox*", "*migrate*", "*migrations*", "*tests*" ]
+run.branch = true

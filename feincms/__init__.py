@@ -1,5 +1,5 @@
-VERSION = (26, 10, 1)
-__version__ = ".".join(map(str, VERSION))
+__version__ = "26.10.1"
+VERSION = tuple(int(part) for part in __version__.split("."))
 
 
 class LazySettings:

@@ -22,6 +22,7 @@ Next version
   exporting them as a ZIP file) require the change permission; before, users
   with only the view permission could run them (#756).
 - Fixed the media library's ZIP export, which always failed.
+- Switched the packaging from setuptools to hatchling and ``pyproject.toml``.
 
 v26.10.1 (2026-10-24)
 ~~~~~~~~~~~~~~~~~~~~~

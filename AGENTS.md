@@ -7,7 +7,7 @@
 - Full matrix: `tox` (environments are listed in `tox.ini`, e.g.
   `tox -e py312-dj61`). CI (`.github/workflows/tests.yml`) runs every
   `py<version>-*` environment for each Python version in its matrix, so keep
-  the CI matrix, the tox envlist and the classifiers in `setup.cfg` in sync.
+  the CI matrix, the tox envlist and the classifiers in `pyproject.toml` in sync.
 - Browser tests: `tox -e e2e` (Playwright, tests marked with `e2e`; runs in
   `.github/workflows/e2e-tests.yml`).
 
@@ -29,3 +29,6 @@
 - Pushing a tag publishes the release to PyPI
   (`.github/workflows/publish.yml`, trusted publishing via the `release`
   environment).
+- Versions are calver (`YY.M.patch`, the patch starts at 1; tags and
+  changelog headings are spelled `v26.12.1`). Release with
+  `make-release calver`.
