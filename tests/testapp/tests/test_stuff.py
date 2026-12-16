@@ -4,7 +4,7 @@
 
 import doctest
 import zoneinfo
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from django.test import TestCase
 from django.utils.encoding import force_str
@@ -106,6 +106,41 @@ class TimezoneTest(TestCase):
         g = granular_now(d)
         self.assertEqual(d.hour, g.hour)
         self.assertEqual(10, g.minute)
+
+    def test_granular_now_aware(self):
+        # Aware values (e.g. timezone.now(), which is in UTC) keep their
+        # instant instead of having their wall clock read as local time.
+        zones = [zoneinfo.ZoneInfo("Europe/Zurich")]
+        try:
+            import pytz  # optional
+        except ModuleNotFoundError:
+            pass
+        else:
+            zones.append(pytz.timezone("Europe/Zurich"))
+
+        d = datetime(2016, 1, 3, 10, 13, 27, 123, tzinfo=UTC)
+        for tz in zones:
+            with self.subTest(tz=tz):
+                g = granular_now(d, default_tz=tz)
+                self.assertEqual(g, datetime(2016, 1, 3, 10, 10, tzinfo=UTC))
+                self.assertEqual((g.hour, g.minute), (11, 10))
+                self.assertEqual(g.utcoffset(), timedelta(hours=1))
+
+        # Second occurrence of the ambiguous 02:10 (CET) stays the second one
+        d = datetime(2016, 10, 30, 1, 12, tzinfo=UTC)
+        for tz in zones:
+            with self.subTest(tz=tz, ambiguous=True):
+                g = granular_now(d, default_tz=tz)
+                # Inter-zone comparisons of ambiguous times are always unequal
+                # (PEP 495), so compare in UTC
+                self.assertEqual(
+                    g.astimezone(UTC), datetime(2016, 10, 30, 1, 10, tzinfo=UTC)
+                )
+                self.assertEqual(g.utcoffset(), timedelta(hours=1))
+
+        # Defaults to the current time zone
+        g = granular_now(datetime(2016, 1, 3, 10, 13, tzinfo=UTC))
+        self.assertEqual((g.hour, g.minute), (11, 10))
 
 
 # ------------------------------------------------------------------------

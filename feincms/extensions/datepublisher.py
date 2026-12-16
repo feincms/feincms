@@ -8,8 +8,6 @@ the page's manager to determine which entries are to be considered active.
 """
 # ------------------------------------------------------------------------
 
-from datetime import datetime
-
 from django.db import models
 from django.db.models import Q
 from django.utils import timezone
@@ -53,15 +51,21 @@ def granular_now(n=None, default_tz=None):
     if default_tz is None:
         default_tz = timezone.get_current_timezone()
 
-    rounded_minute = (n.minute // 5) * 5
-    d = datetime(n.year, n.month, n.day, n.hour, rounded_minute)
-    if hasattr(default_tz, "localize"):
-        # pytz time zone: resolve ambiguous and non-existent times as DST
-        # ourselves; make_aware(is_dst=...) is deprecated in Django 4.x and
-        # Django 5+ doesn't localize pytz time zones at all anymore.
-        return default_tz.localize(d, is_dst=True)
-    # zoneinfo resolves ambiguous times to the first occurrence (fold=0)
-    return timezone.make_aware(d, default_tz)
+    if timezone.is_naive(n):
+        if hasattr(default_tz, "localize"):
+            # pytz: resolve ambiguous and non-existent times as DST.
+            # make_aware(is_dst=...) is deprecated in Django 4.2 and Django 5+
+            # doesn't localize pytz time zones at all anymore.
+            n = default_tz.localize(n, is_dst=True)
+        else:
+            # zoneinfo resolves ambiguous times to the first occurrence
+            n = timezone.make_aware(n, default_tz)
+
+    # Round in local time. replace() keeps the tzinfo and the fold of an
+    # ambiguous time; rounding down by less than five minutes never crosses a
+    # DST transition (those happen at multiples of 15 minutes).
+    n = timezone.localtime(n, default_tz)
+    return n.replace(minute=n.minute // 5 * 5, second=0, microsecond=0)
 
 
 # ------------------------------------------------------------------------

@@ -16,6 +16,11 @@ Next version
   warning on Django 4.2, and returns correct offsets for pytz time zones on
   Django 5 and later (it returned the zone's local mean time offset, e.g.
   +00:53 for Europe/Copenhagen).
+- ``granular_now()`` (datepublisher extension) converts aware values to the
+  time zone before rounding them. Before, it read the UTC wall clock of
+  ``timezone.now()`` as local time, so publication dates were off by the time
+  zone's UTC offset: pages went live late east of UTC and early west of it,
+  and their default publication date was wrong too.
 - Fixed the media library's ZIP import losing the categories of media files
   stored in a FeinCMS export.
 - The media library's ZIP import no longer aborts halfway or loses
