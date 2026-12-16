@@ -12,6 +12,7 @@ import os
 import posixpath
 import time
 import zipfile
+from typing import IO
 
 from django.conf import settings as django_settings
 from django.core.files.base import ContentFile
@@ -50,7 +51,7 @@ def _json_or_empty(data: bytes) -> dict:
     return value if isinstance(value, dict) else {}
 
 
-def _import_categories(archive_info: dict) -> dict:
+def _import_categories(archive_info: dict) -> dict[int | str, Category]:
     """
     Find or create the categories listed in an export's archive comment.
     Returns a map from the categories' ids in the export to the categories.
@@ -87,7 +88,9 @@ def _import_categories(archive_info: dict) -> dict:
     return category_id_map
 
 
-def _apply_metadata(mf: MediaFile, entry_info: dict, category_id_map: dict) -> bool:
+def _apply_metadata(
+    mf: MediaFile, entry_info: dict, category_id_map: dict[int | str, Category]
+) -> bool:
     """
     Add the translations and categories from an entry's comment to the media
     file. Returns whether at least one translation was saved.
@@ -128,7 +131,7 @@ def _import_entry(
     *,
     overwrite: bool,
     is_export_file: bool,
-    category_id_map: dict,
+    category_id_map: dict[int | str, Category],
     category: Category | None,
 ) -> bool:
     """
@@ -199,12 +202,14 @@ def _import_entry(
     return True
 
 
-def import_zipfile(category_id, overwrite, data):
+def import_zipfile(
+    category_id: int | str | None, overwrite: bool, data: IO[bytes]
+) -> int:
     """
     Import a collection of media files from a zip file.
 
     category_id: if set, the pk of a Category that all uploaded
-        files will have added (eg. cathegory "newly uploaded files")
+        files will have added (e.g. category "newly uploaded files")
     overwrite: attempt to overwrite existing files. This might
         not work with non-trivial storage handlers
 
