@@ -248,7 +248,7 @@ class PagesTestCase(TestCase):
                 "cut_item": "1",
                 "pasted_on": "5",
             },
-            HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+            headers={"x-requested-with": "XMLHttpRequest"},
         )
 
         self.assertEqual(Page.objects.get(pk=1).get_absolute_url(), "/page5/test-page/")
@@ -268,7 +268,7 @@ class PagesTestCase(TestCase):
             self.client.post(
                 "/admin/page/page/",
                 {"__cmd": "toggle_boolean", "item_id": 1, "attr": "in_navigation"},
-                HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+                headers={"x-requested-with": "XMLHttpRequest"},
             ),
             r"checked=\"checked\"",
         )
@@ -277,7 +277,7 @@ class PagesTestCase(TestCase):
             self.client.post(
                 "/admin/page/page/",
                 {"__cmd": "toggle_boolean", "item_id": 1, "attr": "in_navigation"},
-                HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+                headers={"x-requested-with": "XMLHttpRequest"},
             ),
             'checked="checked"',
         )
@@ -288,7 +288,7 @@ class PagesTestCase(TestCase):
                 self.client.post(
                     "/admin/page/page/",
                     {"__cmd": "toggle_boolean", "item_id": 1, "attr": "notexists"},
-                    HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+                    headers={"x-requested-with": "XMLHttpRequest"},
                 ),
                 HttpResponseBadRequest,
             )
@@ -300,7 +300,7 @@ class PagesTestCase(TestCase):
             self.client.post(
                 "/admin/page/page/",
                 {"__cmd": "notexists"},
-                HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+                headers={"x-requested-with": "XMLHttpRequest"},
             ),
             "Oops. AJAX request not understood.",
             status_code=400,
@@ -1249,7 +1249,7 @@ class PagesTestCase(TestCase):
         self.assertEqual(
             self.client.get(
                 page.get_absolute_url() + "response/",
-                HTTP_X_REQUESTED_WITH="XMLHttpRequest",
+                headers={"x-requested-with": "XMLHttpRequest"},
             ).content,
             self.client.get(page.get_absolute_url() + "response_decorated/").content,
         )
@@ -1575,11 +1575,11 @@ class PagesTestCase(TestCase):
             active=True,
         )
 
-        r = self.client.get("/", HTTP_ACCEPT_LANGUAGE="de")
+        r = self.client.get("/", headers={"accept-language": "de"})
         self.assertRedirects(r, "/welcome/", fetch_redirect_response=False)
 
         Page.objects.filter(language="de").update(active=True)
-        r = self.client.get("/", HTTP_ACCEPT_LANGUAGE="de")
+        r = self.client.get("/", headers={"accept-language": "de"})
         self.assertRedirects(r, "/willkommen/", fetch_redirect_response=False)
 
     def test_36_sitemaps(self):
