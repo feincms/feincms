@@ -18,6 +18,18 @@ Next version
   +00:53 for Europe/Copenhagen).
 - Fixed the media library's ZIP import losing the categories of media files
   stored in a FeinCMS export.
+- The media library's ZIP import no longer aborts halfway or loses
+  translations and categories when a FeinCMS export has incomplete metadata,
+  e.g. a file added to the export later on. Entries without metadata are
+  imported like files from a plain ZIP file.
+- Importing a ZIP file with "overwrite" no longer fails with an
+  ``IntegrityError`` when a file to be overwritten already has a caption in
+  the default language; the existing caption is kept.
+- The media library's ZIP import uses ``/`` in storage paths on Windows too
+  when overwriting files; before, the directories of the archive's entries
+  were joined with ``\``.
+- The media library's ZIP import reads every entry of an archive with
+  duplicate file names; before, all of them got the content of the last one.
 - **Security:** The media library's ZIP export adds a random part to the file
   name; before, the name only consisted of the site's domain and the date, so
   anyone could guess the URL of an export in the publicly served
