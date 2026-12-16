@@ -25,6 +25,17 @@ export_magic = "feincms-export-01"
 
 
 # ------------------------------------------------------------------------
+def _sanitized_dir(filename):
+    """
+    Return the directory part of a ZIP entry's name with every component
+    slugified. Empty components, ``.`` and ``..`` are dropped, so the result
+    is always a relative path below the storage's root.
+    """
+    parts = (slugify(part) for part in filename.split("/")[:-1])
+    return "/".join(part for part in parts if part)
+
+
+# ------------------------------------------------------------------------
 def import_zipfile(category_id, overwrite, data):
     """
     Import a collection of media files from a zip file.
@@ -73,7 +84,7 @@ def import_zipfile(category_id, overwrite, data):
             bname = os.path.basename(zi.filename)
             if bname and not bname.startswith(".") and "." in bname:
                 fname, ext = os.path.splitext(bname)
-                wanted_dir = os.path.dirname(zi.filename)
+                wanted_dir = _sanitized_dir(zi.filename)
                 target_fname = slugify(fname) + ext.lower()
 
                 info = {}
@@ -91,10 +102,19 @@ def import_zipfile(category_id, overwrite, data):
 
                 if mf is None:
                     mf = MediaFile()
-                if overwrite:
-                    mf.file.field.upload_to = wanted_dir
                 mf.copyright = info.get("copyright", "")
-                mf.file.save(target_fname, ContentFile(z.read(zi.filename)), save=False)
+                content = ContentFile(z.read(zi.filename))
+                if overwrite:
+                    # Store the file at its path from the ZIP file instead of
+                    # the field's upload_to. (Don't change upload_to, it is
+                    # shared by all media files.)
+                    mf.file = mf.file.storage.save(
+                        os.path.join(wanted_dir, target_fname),
+                        content,
+                        max_length=mf.file.field.max_length,
+                    )
+                else:
+                    mf.file.save(target_fname, content, save=False)
                 mf.save()
 
                 found_metadata = False

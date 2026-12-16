@@ -1,8 +1,16 @@
+import io
+import os
+import shutil
+import tempfile
+import zipfile
+
 from django.contrib.auth.models import User
 from django.contrib.sites.models import Site
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
+from feincms import settings as feincms_settings
 from feincms.module.medialibrary.models import Category, MediaFile
+from feincms.module.medialibrary.zip import import_zipfile
 from feincms.module.page.models import Page
 
 
@@ -46,3 +54,71 @@ class AdminListFilterEscapingTest(TestCase):
         self.assertContains(response, "?categories__exact=%s" % category.pk)
         self.assertNotContains(response, PAYLOAD)
         self.assertContains(response, "&lt;svg onload=alert(1)&gt; (1)")
+
+
+class MediaLibraryZipImportTest(TestCase):
+    def setUp(self):
+        self.media_root = tempfile.mkdtemp()
+        media_root = override_settings(MEDIA_ROOT=self.media_root)
+        media_root.enable()
+        self.addCleanup(media_root.disable)
+        self.addCleanup(shutil.rmtree, self.media_root)
+
+        self.user = User.objects.create_superuser("admin", "admin@example.com", "pw")
+        self.client.force_login(self.user)
+
+    def zipfile(self, *names):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            for name in names:
+                z.writestr(name, "content")
+        buf.seek(0)
+        return buf
+
+    def test_file_info_escapes_file_name(self):
+        # A file name as written by older versions of the ZIP import
+        name = f'medialibrary/x">{PAYLOAD}/pwn.txt'
+        os.makedirs(os.path.dirname(os.path.join(self.media_root, name)))
+        with open(os.path.join(self.media_root, name), "w") as f:
+            f.write("content")
+        MediaFile.objects.create(file=name)
+
+        response = self.client.get("/admin/medialibrary/mediafile/")
+        self.assertNotContains(response, PAYLOAD)
+        self.assertContains(
+            response, 'value="medialibrary/x&quot;&gt;&lt;svg onload=alert(1)&gt;/'
+        )
+
+    def test_import_sanitizes_directories(self):
+        count = import_zipfile(
+            None,
+            True,
+            self.zipfile(
+                f'medialibrary/x">{PAYLOAD}/pwn.txt',
+                "../../../etc/passwd.txt",
+                "/absolute/path.txt",
+            ),
+        )
+        self.assertEqual(count, 3)
+        self.assertEqual(
+            sorted(MediaFile.objects.values_list("file", flat=True)),
+            [
+                "absolute/path.txt",
+                "etc/passwd.txt",
+                "medialibrary/xsvg-onloadalert1/pwn.txt",
+            ],
+        )
+
+    def test_import_does_not_change_upload_to(self):
+        upload_to = MediaFile._meta.get_field("file").upload_to
+        import_zipfile(None, True, self.zipfile("some/dir/first.txt"))
+        self.assertEqual(MediaFile._meta.get_field("file").upload_to, upload_to)
+
+        import_zipfile(None, False, self.zipfile("other/dir/second.txt"))
+        second = MediaFile.objects.get(file__endswith="second.txt")
+        self.assertFalse(second.file.name.startswith("some/dir/"))
+        self.assertTrue(
+            second.file.name.startswith(
+                feincms_settings.FEINCMS_MEDIALIBRARY_UPLOAD_TO.split("%")[0]
+            )
+        )

@@ -15,7 +15,7 @@ from django.http import HttpResponseRedirect
 from django.shortcuts import render
 from django.template.defaultfilters import filesizeformat
 from django.urls import reverse
-from django.utils.safestring import mark_safe
+from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _, ngettext
 from django.views.decorators.csrf import csrf_protect
 
@@ -132,11 +132,10 @@ class MediaFileAdmin(ExtensionModelAdmin):
     def admin_thumbnail(self, obj):
         image = admin_thumbnail(obj)
         if image:
-            return mark_safe(
-                f"""
-                <a href="{obj.file.url}" target="_blank">
-                    <img src="{image}" alt="" />
-                </a>"""
+            return format_html(
+                '<a href="{}" target="_blank"><img src="{}" alt="" /></a>',
+                obj.file.url,
+                image,
             )
         return ""
 
@@ -170,10 +169,10 @@ class MediaFileAdmin(ExtensionModelAdmin):
             try:
                 d = get_image_dimensions(obj.file.file, close=True)
                 if d:
-                    t += " %d&times;%d" % (d[0], d[1])
+                    return format_html("{} {}&times;{}", t, d[0], d[1])
             except (OSError, TypeError, ValueError) as e:
-                t += f" ({e})"
-        return mark_safe(t)
+                return format_html("{} ({})", t, e)
+        return t
 
     @admin.display(
         description=_("file info"),
@@ -187,20 +186,16 @@ class MediaFileAdmin(ExtensionModelAdmin):
         the file name later on, this can be used to access the file name from
         JS, like for example a TinyMCE connector shim.
         """
-        return mark_safe(
-            (
-                '<input type="hidden" class="medialibrary_file_path"'
-                ' name="_media_path_%d" value="%s" id="_refkey_%d" />'
-                " %s <br />%s, %s"
-            )
-            % (
-                obj.id,
-                obj.file.name,
-                obj.id,
-                shorten_string(os.path.basename(obj.file.name), max_length=40),
-                self.file_type(obj),
-                self.formatted_file_size(obj),
-            )
+        return format_html(
+            '<input type="hidden" class="medialibrary_file_path"'
+            ' name="_media_path_{}" value="{}" id="_refkey_{}" />'
+            " {} <br />{}, {}",
+            obj.id,
+            obj.file.name,
+            obj.id,
+            shorten_string(os.path.basename(obj.file.name), max_length=40),
+            self.file_type(obj),
+            self.formatted_file_size(obj),
         )
 
     @staticmethod
