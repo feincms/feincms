@@ -9,7 +9,7 @@ from operator import itemgetter
 import django
 from django.contrib.admin.filters import ChoicesFieldListFilter
 from django.db.models import Count
-from django.utils.encoding import smart_str
+from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext as _
 
@@ -41,8 +41,10 @@ class ParentFieldListFilter(ChoicesFieldListFilter):
         self.lookup_choices = [
             (
                 pk,
-                "{}{}".format(
-                    "&nbsp;&nbsp;" * level, shorten_string(title, max_length=25)
+                format_html(
+                    "{}{}",
+                    mark_safe("&nbsp;&nbsp;" * level),
+                    shorten_string(title, max_length=25),
                 ),
             )
             for pk, title, level in parents
@@ -65,7 +67,7 @@ class ParentFieldListFilter(ChoicesFieldListFilter):
             yield {
                 "selected": lookup_vals is not None and str(pk) in lookup_vals,
                 "query_string": changelist.get_query_string({self.lookup_kwarg: pk}),
-                "display": mark_safe(smart_str(title)),
+                "display": title,
             }
 
     def title(self):
@@ -113,7 +115,7 @@ class CategoryFieldListFilter(ChoicesFieldListFilter):
             yield {
                 "selected": lookup_vals is not None and str(pk) in lookup_vals,
                 "query_string": changelist.get_query_string({self.lookup_kwarg: pk}),
-                "display": mark_safe(smart_str(title)),
+                "display": title,
             }
 
     def title(self):
