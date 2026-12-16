@@ -6,6 +6,23 @@ Change log
 Next version
 ~~~~~~~~~~~~
 
+- **Security:** Page titles and category names are escaped in the admin's
+  list filters; before, a user who could edit them could inject HTML and
+  JavaScript into the changelists of other admin users (#753).
+- **Security:** The media library admin escapes file names, and the ZIP
+  import slugifies the directories of the archive's entries; before, an
+  uploaded ZIP file could inject HTML and JavaScript into the media file
+  changelist (#754). The import's overwrite mode no longer changes the
+  ``upload_to`` of the field shared by all media files.
+- **Security:** The translations extension only redirects to targets which
+  pass ``url_has_allowed_host_and_scheme()``; before, a path starting with
+  ``//`` (e.g. a decoded ``/%2Fevil.example/``) redirected to another host
+  (#755).
+- **Security:** The media library's actions (adding media files to a category,
+  exporting them as a ZIP file) require the change permission; before, users
+  with only the view permission could run them (#756).
+- Fixed the media library's ZIP export, which always failed.
+
 v26.10.1 (2026-10-24)
 ~~~~~~~~~~~~~~~~~~~~~
 
