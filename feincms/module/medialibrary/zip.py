@@ -146,7 +146,7 @@ def _import_entry(
         return False
 
     fname, ext = posixpath.splitext(bname)
-    target_fname = slugify(fname) + ext.lower()
+    target_fname = f"{slugify(fname)}{ext.lower()}"
     target_path = posixpath.join(_sanitized_dir(zi.filename), target_fname)
 
     # An entry without usable metadata (e.g. a file added to an export later
