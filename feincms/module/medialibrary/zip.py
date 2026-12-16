@@ -52,6 +52,15 @@ def _json_or_empty(data: bytes) -> dict:
     return value if isinstance(value, dict) else {}
 
 
+def _is_id(value) -> bool:
+    """
+    Whether a value from an export's metadata can be a category id. Other
+    values are skipped; unhashable ones would raise when used as dict keys.
+    """
+
+    return isinstance(value, int | str)
+
+
 def _import_categories(archive_info: dict) -> dict[int | str, Category]:
     """
     Find or create the categories listed in an export's archive comment.
@@ -62,15 +71,23 @@ def _import_categories(archive_info: dict) -> dict[int | str, Category]:
     if not isinstance(entries, list):
         return {}
 
+    def level(cat):
+        # Non-numeric levels sort last instead of failing to compare
+        value = cat.get("level")
+        return value if isinstance(value, int | float) else 999
+
     category_id_map = {}
     # Sorted by level, so parents are mapped before their children
     for cat in sorted(
         (
             cat
             for cat in entries
-            if isinstance(cat, dict) and all(k in cat for k in ("id", "slug", "title"))
+            if isinstance(cat, dict)
+            and _is_id(cat.get("id"))
+            and isinstance(cat.get("slug"), str)
+            and isinstance(cat.get("title"), str)
         ),
-        key=lambda k: k.get("level", 999),
+        key=level,
     ):
         # Not get_or_create(): slugs aren't unique, so several categories may
         # match. Any one of them will do.
@@ -78,12 +95,11 @@ def _import_categories(archive_info: dict) -> dict[int | str, Category]:
         if new_cat is None:
             # Only newly created categories get the parent from the export;
             # existing ones are left as they are.
+            parent = cat.get("parent")
             new_cat = Category.objects.create(
                 slug=cat["slug"],
                 title=cat["title"],
-                parent=(
-                    category_id_map.get(cat["parent"]) if cat.get("parent") else None
-                ),
+                parent=category_id_map.get(parent) if _is_id(parent) else None,
             )
         category_id_map[cat["id"]] = new_cat
     return category_id_map
@@ -114,13 +130,13 @@ def _apply_metadata(
         found_metadata = True
 
     # Ids missing from the archive's category list are skipped, and so are
-    # values that can't be ids at all (unhashable ones would raise).
+    # values that can't be ids at all.
     cat_ids = entry_info.get("categories", [])
     mf.categories.set(
         [
             category_id_map[cat_id]
             for cat_id in (cat_ids if isinstance(cat_ids, list) else [])
-            if isinstance(cat_id, int | str) and cat_id in category_id_map
+            if _is_id(cat_id) and cat_id in category_id_map
         ]
     )
     return found_metadata

@@ -335,6 +335,24 @@ class MediaLibraryZipImportTest(TestCase):
         )
         self.assertEqual(Category.objects.get(slug="child").parent.slug, "parent")
 
+    def test_import_malformed_categories(self):
+        categories = [
+            {"id": [1], "title": "List id", "slug": "list-id"},
+            {"id": 2, "title": None, "slug": "none-title"},
+            {"id": 3, "title": "Int slug", "slug": 3},
+            {"id": 4, "title": "Parent", "slug": "parent", "level": "1"},
+            {"id": 5, "title": "Child", "slug": "child", "parent": [4], "level": 2},
+            {"id": 6, "title": "Other", "slug": "other", "parent": {}, "level": None},
+        ]
+        buf = self.export_zip(
+            {"first.txt": {"categories": [1, 2, 3, 4, 5, 6]}}, categories
+        )
+
+        self.assertEqual(import_zipfile(None, False, buf), 1)
+        self.assertEqual(self.category_slugs("first.txt"), ["child", "other", "parent"])
+        self.assertIsNone(Category.objects.get(slug="child").parent)
+        self.assertIsNone(Category.objects.get(slug="other").parent)
+
     def test_import_duplicate_existing_categories(self):
         # Slugs aren't unique
         Category.objects.create(title="Duplicate", slug="duplicate")
