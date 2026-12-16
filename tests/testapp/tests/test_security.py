@@ -11,7 +11,11 @@ from django.test import TestCase, override_settings
 
 from feincms import settings as feincms_settings
 from feincms.module.medialibrary.models import Category, MediaFile
-from feincms.module.medialibrary.zip import import_zipfile
+from feincms.module.medialibrary.zip import (
+    _write_export,
+    export_magic,
+    import_zipfile,
+)
 from feincms.module.page.models import Page
 
 
@@ -146,6 +150,48 @@ class MediaLibraryZipImportTest(TestCase):
             self.assertEqual(z.namelist(), [mediafile.file.name])
             self.assertEqual(z.read(mediafile.file.name), b"content")
             self.assertEqual(json.loads(z.comment)["categories"][0]["slug"], "category")
+
+    def test_export_import_roundtrip(self):
+        import_zipfile(None, False, self.zipfile("first.txt"))
+        mediafile = MediaFile.objects.get()
+        parent = Category.objects.create(title="Parent", slug="parent")
+        child = Category.objects.create(title="Child", slug="child", parent=parent)
+        mediafile.categories.add(child)
+        mediafile.translations.update(caption="Caption", description="Description")
+
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            _write_export(z, MediaFile.objects.all())
+        buf.seek(0)
+        # Rename instead of deleting: deleting media files cascades to content
+        # types other test modules register without creating their tables.
+        Category.objects.update(slug="old")
+
+        self.assertEqual(import_zipfile(None, False, buf), 1)
+        mediafile = MediaFile.objects.exclude(pk=mediafile.pk).get()
+        child = mediafile.categories.get()
+        self.assertEqual((child.slug, child.parent.slug), ("child", "parent"))
+        translation = mediafile.translations.get()
+        self.assertEqual(
+            (translation.caption, translation.description), ("Caption", "Description")
+        )
+
+    def test_import_translation_without_description(self):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.comment = json.dumps({"export_magic": export_magic}).encode()
+            info = zipfile.ZipInfo("first.txt")
+            info.comment = json.dumps(
+                {"translations": [{"lang": "en", "caption": "Caption"}]}
+            ).encode()
+            z.writestr(info, "content")
+        buf.seek(0)
+
+        self.assertEqual(import_zipfile(None, False, buf), 1)
+        translation = MediaFile.objects.get().translations.get()
+        self.assertEqual(
+            (translation.caption, translation.description), ("Caption", "")
+        )
 
 
 class MediaLibraryActionPermissionsTest(TestCase):

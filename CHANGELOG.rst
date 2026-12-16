@@ -10,6 +10,8 @@ Next version
   3.11 or better is required now.
 - Dropped support for Django 3.2, which has reached its end of life. Django
   4.2 or better is required now.
+- Fixed the media library's ZIP import losing the categories of media files
+  stored in a FeinCMS export.
 
 v26.12.1 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~
