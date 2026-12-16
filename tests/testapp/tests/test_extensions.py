@@ -96,3 +96,18 @@ class TranslationTestCase(TestCase):
 
         c_key = django_settings.LANGUAGE_COOKIE_NAME
         self.assertEqual(response.cookies[c_key].value, "en")
+
+    def test_translation_set_language_redirects_to_same_host(self):
+        # A server which decodes /%2Fevil.example/ passes //evil.example/ on
+        factory = RequestFactory()
+        for path, location in [
+            ("//evil.example/about/", "/"),
+            ("///evil.example/", "/"),
+            ("/\\evil.example/", "/%5Cevil.example/?x=1"),
+            ("/\t/evil.example/", "/%09/evil.example/?x=1"),
+            ("/de/about/", "/de/about/?x=1"),
+        ]:
+            with self.subTest(path=path):
+                request = factory.get("/", {"x": 1}, PATH_INFO=path)
+                response = translation_set_language(request, "de")
+                self.assertEqual(response["Location"], location)

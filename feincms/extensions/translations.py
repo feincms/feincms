@@ -21,6 +21,7 @@ from django.conf import settings as django_settings
 from django.db import models
 from django.http import HttpRequest, HttpResponseRedirect
 from django.utils import translation
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 
@@ -87,7 +88,16 @@ def translation_set_language(
         # their location to somewhere not under the control of the CMS.
         # Only do this when request method is GET (mainly, do not abort
         # POST requests)
-        response = HttpResponseRedirect(request.get_full_path())
+        # The path may start with several slashes (e.g. if the server decoded
+        # /%2Fevil.example/), which browsers would treat as another host.
+        target = request.get_full_path()
+        if not url_has_allowed_host_and_scheme(
+            target,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        ):
+            target = "/"
+        response = HttpResponseRedirect(target)
         response.set_cookie(str(LANGUAGE_COOKIE_NAME), select_language, samesite="Lax")
         return response
 
