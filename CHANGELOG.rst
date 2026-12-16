@@ -12,6 +12,12 @@ Next version
   4.2 or better is required now.
 - The item editor's add view no longer crashes when a POST request lacks the
   ``template_key``; the form reports the missing field instead.
+- ``granular_now()`` (datepublisher extension) no longer emits a deprecation
+  warning on Django 4.2, and returns correct offsets for pytz time zones on
+  Django 5 and later (it returned the zone's local mean time offset, e.g.
+  +00:53 for Europe/Copenhagen).
+- Fixed the media library's ZIP import losing the categories of media files
+  stored in a FeinCMS export.
 
 v26.12.1 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~
