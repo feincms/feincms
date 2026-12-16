@@ -128,15 +128,21 @@ def import_zipfile(category_id, overwrite, data):
                                 )
                             )
                             mt.caption = tr["caption"]
-                            mt.description = tr.get("description", None)
+                            # The column is NOT NULL
+                            mt.description = tr.get("description") or ""
                             mt.save()
 
-                        # Add categories
-                        mf.categories = (
-                            category_id_map[cat_id]
-                            for cat_id in info.get("categories", [])
+                        # Add categories; ids missing from the archive's
+                        # category list are skipped.
+                        mf.categories.set(
+                            [
+                                category_id_map[cat_id]
+                                for cat_id in info.get("categories", [])
+                                if cat_id in category_id_map
+                            ]
                         )
-                    except Exception:
+                    except (KeyError, TypeError):
+                        # Incomplete or malformed metadata of this entry
                         pass
 
                 if not found_metadata:
