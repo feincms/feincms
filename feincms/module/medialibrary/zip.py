@@ -122,6 +122,83 @@ def _apply_metadata(mf: MediaFile, entry_info: dict, category_id_map: dict) -> b
     return found_metadata
 
 
+def _import_entry(
+    z: zipfile.ZipFile,
+    zi: zipfile.ZipInfo,
+    *,
+    overwrite: bool,
+    is_export_file: bool,
+    category_id_map: dict,
+    category: Category | None,
+) -> bool:
+    """
+    Import one ZIP entry as a media file. Returns ``False`` if the entry is
+    skipped: directories, hidden files and names without an extension.
+    """
+
+    if zi.filename.endswith("/"):
+        return False
+    # Entry names and storage names always use "/", whatever the OS (os.path
+    # would use "\\" on Windows). posixpath rather than PurePosixPath: its
+    # suffix handling differs between Python versions (e.g. "a." since 3.14).
+    bname = posixpath.basename(zi.filename)
+    if not bname or bname.startswith(".") or "." not in bname:
+        return False
+
+    fname, ext = posixpath.splitext(bname)
+    target_fname = slugify(fname) + ext.lower()
+    target_path = posixpath.join(_sanitized_dir(zi.filename), target_fname)
+
+    # An entry without usable metadata (e.g. a file added to an export later
+    # on) is imported like an entry of a plain zip file.
+    entry_info = _json_or_empty(zi.comment) if is_export_file else {}
+
+    mf = None
+    if overwrite:
+        try:
+            mf = MediaFile.objects.get(file=target_path)
+            mf.file.delete(save=False)
+        except MediaFile.DoesNotExist:
+            mf = None
+
+    if mf is None:
+        mf = MediaFile()
+    # The column is NOT NULL
+    mf.copyright = entry_info.get("copyright") or ""
+    content = ContentFile(z.read(zi.filename))
+    if overwrite:
+        # Store the file at its path from the ZIP file instead of the field's
+        # upload_to. (Don't change upload_to, it is shared by all media
+        # files.)
+        mf.file = mf.file.storage.save(
+            target_path, content, max_length=mf.file.field.max_length
+        )
+    else:
+        mf.file.save(target_fname, content, save=False)
+    mf.save()
+
+    found_metadata = False
+    if entry_info:
+        found_metadata = _apply_metadata(mf, entry_info, category_id_map)
+
+    if not found_metadata:
+        # When overwriting, the media file may already have a translation in
+        # the default language; keep its caption, it may have been edited
+        # since.
+        MediaFileTranslation.objects.get_or_create(
+            parent=mf,
+            language_code=MediaFileTranslation._meta.get_field(
+                "language_code"
+            ).get_default(),
+            defaults={"caption": fname.replace("_", " ")},
+        )
+
+    if category:
+        mf.categories.add(category)
+
+    return True
+
+
 def import_zipfile(category_id, overwrite, data):
     """
     Import a collection of media files from a zip file.
@@ -149,76 +226,17 @@ def import_zipfile(category_id, overwrite, data):
         # Also build translation map for category ids.
         category_id_map = _import_categories(archive_info) if is_export_file else {}
 
-        count = 0
-        for zi in z.infolist():
-            if not zi.filename.endswith("/"):
-                # Entry names and storage names always use "/", whatever the
-                # OS (os.path would use "\\" on Windows). posixpath rather than
-                # PurePosixPath: its suffix handling differs between Python
-                # versions (e.g. "a." since 3.14).
-                bname = posixpath.basename(zi.filename)
-                if bname and not bname.startswith(".") and "." in bname:
-                    fname, ext = posixpath.splitext(bname)
-                    target_fname = slugify(fname) + ext.lower()
-                    target_path = posixpath.join(
-                        _sanitized_dir(zi.filename), target_fname
-                    )
-
-                    # An entry without usable metadata (e.g. a file added to an
-                    # export later on) is imported like an entry of a plain zip
-                    # file.
-                    entry_info = _json_or_empty(zi.comment) if is_export_file else {}
-
-                    mf = None
-                    if overwrite:
-                        try:
-                            mf = MediaFile.objects.get(file=target_path)
-                            mf.file.delete(save=False)
-                        except MediaFile.DoesNotExist:
-                            mf = None
-
-                    if mf is None:
-                        mf = MediaFile()
-                    # The column is NOT NULL
-                    mf.copyright = entry_info.get("copyright") or ""
-                    content = ContentFile(z.read(zi.filename))
-                    if overwrite:
-                        # Store the file at its path from the ZIP file instead of
-                        # the field's upload_to. (Don't change upload_to, it is
-                        # shared by all media files.)
-                        mf.file = mf.file.storage.save(
-                            target_path,
-                            content,
-                            max_length=mf.file.field.max_length,
-                        )
-                    else:
-                        mf.file.save(target_fname, content, save=False)
-                    mf.save()
-
-                    found_metadata = False
-                    if entry_info:
-                        found_metadata = _apply_metadata(
-                            mf, entry_info, category_id_map
-                        )
-
-                    if not found_metadata:
-                        # When overwriting, the media file may already have a
-                        # translation in the default language; keep its caption,
-                        # it may have been edited since.
-                        MediaFileTranslation.objects.get_or_create(
-                            parent=mf,
-                            language_code=MediaFileTranslation._meta.get_field(
-                                "language_code"
-                            ).get_default(),
-                            defaults={"caption": fname.replace("_", " ")},
-                        )
-
-                    if category:
-                        mf.categories.add(category)
-
-                    count += 1
-
-    return count
+        return sum(
+            _import_entry(
+                z,
+                zi,
+                overwrite=overwrite,
+                is_export_file=is_export_file,
+                category_id_map=category_id_map,
+                category=category,
+            )
+            for zi in z.infolist()
+        )
 
 
 # ------------------------------------------------------------------------
