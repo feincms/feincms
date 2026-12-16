@@ -10,7 +10,6 @@ the page's manager to determine which entries are to be considered active.
 
 from datetime import datetime
 
-import django
 from django.db import models
 from django.db.models import Q
 from django.utils import timezone
@@ -56,10 +55,13 @@ def granular_now(n=None, default_tz=None):
 
     rounded_minute = (n.minute // 5) * 5
     d = datetime(n.year, n.month, n.day, n.hour, rounded_minute)
-    if django.VERSION < (5,):
-        return timezone.make_aware(d, default_tz, is_dst=True)
-    else:
-        return timezone.make_aware(d, default_tz)
+    if hasattr(default_tz, "localize"):
+        # pytz time zone: resolve ambiguous and non-existent times as DST
+        # ourselves; make_aware(is_dst=...) is deprecated in Django 4.x and
+        # Django 5+ doesn't localize pytz time zones at all anymore.
+        return default_tz.localize(d, is_dst=True)
+    # zoneinfo resolves ambiguous times to the first occurrence (fold=0)
+    return timezone.make_aware(d, default_tz)
 
 
 # ------------------------------------------------------------------------
