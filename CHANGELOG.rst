@@ -25,6 +25,9 @@ Next version
 - Importing a ZIP file with "overwrite" no longer fails with an
   ``IntegrityError`` when a file to be overwritten already has a caption in
   the default language; the existing caption is kept.
+- The media library's ZIP import uses ``/`` in storage paths on Windows too
+  when overwriting files; before, the directories of the archive's entries
+  were joined with ``\``.
 
 v26.12.1 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~

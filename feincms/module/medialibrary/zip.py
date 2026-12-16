@@ -9,6 +9,7 @@
 
 import json
 import os
+import posixpath
 import time
 import zipfile
 
@@ -151,11 +152,17 @@ def import_zipfile(category_id, overwrite, data):
         count = 0
         for zi in z.infolist():
             if not zi.filename.endswith("/"):
-                bname = os.path.basename(zi.filename)
+                # Entry names and storage names always use "/", whatever the
+                # OS (os.path would use "\\" on Windows). posixpath rather than
+                # PurePosixPath: its suffix handling differs between Python
+                # versions (e.g. "a." since 3.14).
+                bname = posixpath.basename(zi.filename)
                 if bname and not bname.startswith(".") and "." in bname:
-                    fname, ext = os.path.splitext(bname)
-                    wanted_dir = _sanitized_dir(zi.filename)
+                    fname, ext = posixpath.splitext(bname)
                     target_fname = slugify(fname) + ext.lower()
+                    target_path = posixpath.join(
+                        _sanitized_dir(zi.filename), target_fname
+                    )
 
                     # An entry without usable metadata (e.g. a file added to an
                     # export later on) is imported like an entry of a plain zip
@@ -164,9 +171,8 @@ def import_zipfile(category_id, overwrite, data):
 
                     mf = None
                     if overwrite:
-                        full_path = os.path.join(wanted_dir, target_fname)
                         try:
-                            mf = MediaFile.objects.get(file=full_path)
+                            mf = MediaFile.objects.get(file=target_path)
                             mf.file.delete(save=False)
                         except MediaFile.DoesNotExist:
                             mf = None
@@ -181,7 +187,7 @@ def import_zipfile(category_id, overwrite, data):
                         # the field's upload_to. (Don't change upload_to, it is
                         # shared by all media files.)
                         mf.file = mf.file.storage.save(
-                            os.path.join(wanted_dir, target_fname),
+                            target_path,
                             content,
                             max_length=mf.file.field.max_length,
                         )
