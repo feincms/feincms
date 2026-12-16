@@ -22,6 +22,9 @@ Next version
   translations and categories when a FeinCMS export has incomplete metadata,
   e.g. a file added to the export later on. Entries without metadata are
   imported like files from a plain ZIP file.
+- Importing a ZIP file with "overwrite" no longer fails with an
+  ``IntegrityError`` when a file to be overwritten already has a caption in
+  the default language; the existing caption is kept.
 
 v26.12.1 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~

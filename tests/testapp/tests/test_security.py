@@ -161,6 +161,22 @@ class MediaLibraryZipImportTest(TestCase):
             )
         )
 
+    def test_import_overwrite_twice_keeps_caption(self):
+        self.assertEqual(import_zipfile(None, True, self.zipfile("dir/a_b.txt")), 1)
+        translation = MediaFile.objects.get().translations.get()
+        self.assertEqual(translation.caption, "a b")
+        translation.caption = "Edited"
+        translation.save()
+
+        # Used to fail with an IntegrityError: the fallback caption was added
+        # as a second translation in the same language
+        self.assertEqual(import_zipfile(None, True, self.zipfile("dir/a_b.txt")), 1)
+        mediafile = MediaFile.objects.get()
+        self.assertEqual(mediafile.file.name, "dir/a_b.txt")
+        self.assertEqual(
+            list(mediafile.translations.values_list("caption", flat=True)), ["Edited"]
+        )
+
     def test_export(self):
         import_zipfile(None, False, self.zipfile("first.txt"))
         mediafile = MediaFile.objects.get()

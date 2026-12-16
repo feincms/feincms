@@ -194,10 +194,16 @@ def import_zipfile(category_id, overwrite, data):
                     found_metadata = _apply_metadata(mf, entry_info, category_id_map)
 
                 if not found_metadata:
-                    mt = MediaFileTranslation()
-                    mt.parent = mf
-                    mt.caption = fname.replace("_", " ")
-                    mt.save()
+                    # When overwriting, the media file may already have a
+                    # translation in the default language; keep its caption,
+                    # it may have been edited since.
+                    MediaFileTranslation.objects.get_or_create(
+                        parent=mf,
+                        language_code=MediaFileTranslation._meta.get_field(
+                            "language_code"
+                        ).get_default(),
+                        defaults={"caption": fname.replace("_", " ")},
+                    )
 
                 if category:
                     mf.categories.add(category)
