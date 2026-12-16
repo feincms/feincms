@@ -10,6 +10,8 @@ Next version
   3.11 or better is required now.
 - Dropped support for Django 3.2, which has reached its end of life. Django
   4.2 or better is required now.
+- The item editor's add view no longer crashes when a POST request lacks the
+  ``template_key``; the form reports the missing field instead.
 - ``granular_now()`` (datepublisher extension) no longer emits a deprecation
   warning on Django 4.2, and returns correct offsets for pytz time zones on
   Django 5 and later (it returned the zone's local mean time offset, e.g.

@@ -182,6 +182,12 @@ class PagesTestCase(TestCase):
             self.create_page_through_admin(_addanother=1), "/admin/page/page/add/"
         )
 
+    def test_03_add_without_template_key(self):
+        self.login()
+        response = self.client.post("/admin/page/page/add/", {"title": "Test page"})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("template_key", response.context["adminform"].form.errors)
+
     def test_04_add_child(self):
         response = self.create_default_page_set_through_admin()
         self.assertRedirects(response, "/admin/page/page/")
