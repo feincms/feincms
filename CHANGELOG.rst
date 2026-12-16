@@ -18,6 +18,10 @@ Next version
   +00:53 for Europe/Copenhagen).
 - Fixed the media library's ZIP import losing the categories of media files
   stored in a FeinCMS export.
+- The media library's ZIP import no longer aborts halfway or loses
+  translations and categories when a FeinCMS export has incomplete metadata,
+  e.g. a file added to the export later on. Entries without metadata are
+  imported like files from a plain ZIP file.
 
 v26.12.1 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~

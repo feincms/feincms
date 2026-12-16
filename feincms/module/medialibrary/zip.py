@@ -36,6 +36,91 @@ def _sanitized_dir(filename):
 
 
 # ------------------------------------------------------------------------
+def _json_or_empty(data: bytes) -> dict:
+    """
+    Parse a ZIP comment as a JSON object. Empty, invalid and non-object JSON
+    yields an empty dict, so the comment is treated as carrying no metadata.
+    """
+
+    try:
+        value = json.loads(data)
+    except ValueError:  # includes JSONDecodeError and UnicodeDecodeError
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def _import_categories(archive_info: dict) -> dict:
+    """
+    Find or create the categories listed in an export's archive comment.
+    Returns a map from the categories' ids in the export to the categories.
+    """
+
+    entries = archive_info.get("categories")
+    if not isinstance(entries, list):
+        return {}
+
+    category_id_map = {}
+    # Sorted by level, so parents are mapped before their children
+    for cat in sorted(
+        (
+            cat
+            for cat in entries
+            if isinstance(cat, dict) and all(k in cat for k in ("id", "slug", "title"))
+        ),
+        key=lambda k: k.get("level", 999),
+    ):
+        # Not get_or_create(): slugs aren't unique, so several categories may
+        # match. Any one of them will do.
+        new_cat = Category.objects.filter(slug=cat["slug"], title=cat["title"]).first()
+        if new_cat is None:
+            # Only newly created categories get the parent from the export;
+            # existing ones are left as they are.
+            new_cat = Category.objects.create(
+                slug=cat["slug"],
+                title=cat["title"],
+                parent=(
+                    category_id_map.get(cat["parent"]) if cat.get("parent") else None
+                ),
+            )
+        category_id_map[cat["id"]] = new_cat
+    return category_id_map
+
+
+def _apply_metadata(mf: MediaFile, entry_info: dict, category_id_map: dict) -> bool:
+    """
+    Add the translations and categories from an entry's comment to the media
+    file. Returns whether at least one translation was saved.
+    """
+
+    found_metadata = False
+    translations = entry_info.get("translations")
+    for tr in translations if isinstance(translations, list) else []:
+        # Skip incomplete translations; if none is left, the caller falls back
+        # to a caption derived from the file name.
+        if not isinstance(tr, dict) or "lang" not in tr or "caption" not in tr:
+            continue
+        mt, _mt_created = MediaFileTranslation.objects.get_or_create(
+            parent=mf, language_code=tr["lang"]
+        )
+        # The columns are NOT NULL
+        mt.caption = tr["caption"] or ""
+        mt.description = tr.get("description") or ""
+        mt.save()
+        found_metadata = True
+
+    # Ids missing from the archive's category list are skipped, and so are
+    # values that can't be ids at all (unhashable ones would raise).
+    cat_ids = entry_info.get("categories", [])
+    mf.categories.set(
+        [
+            category_id_map[cat_id]
+            for cat_id in (cat_ids if isinstance(cat_ids, list) else [])
+            if isinstance(cat_id, int | str) and cat_id in category_id_map
+        ]
+    )
+    return found_metadata
+
+
 def import_zipfile(category_id, overwrite, data):
     """
     Import a collection of media files from a zip file.
@@ -44,6 +129,10 @@ def import_zipfile(category_id, overwrite, data):
         files will have added (eg. cathegory "newly uploaded files")
     overwrite: attempt to overwrite existing files. This might
         not work with non-trivial storage handlers
+
+    Missing or malformed metadata of an export is skipped instead of aborting
+    the import. (A transaction wouldn't make a failed import atomic anyway:
+    files already written to the storage aren't rolled back.)
     """
     category = None
     if category_id:
@@ -52,31 +141,12 @@ def import_zipfile(category_id, overwrite, data):
     z = zipfile.ZipFile(data)
 
     # Peek into zip file to find out whether it contains meta information
-    is_export_file = False
-    info = {}
-    try:
-        info = json.loads(z.comment)
-        if info["export_magic"] == export_magic:
-            is_export_file = True
-    except Exception:
-        pass
+    archive_info = _json_or_empty(z.comment)
+    is_export_file = archive_info.get("export_magic") == export_magic
 
     # If meta information, do we need to create any categories?
     # Also build translation map for category ids.
-    category_id_map = {}
-    if is_export_file:
-        for cat in sorted(
-            info.get("categories", []), key=lambda k: k.get("level", 999)
-        ):
-            new_cat, created = Category.objects.get_or_create(
-                slug=cat["slug"], title=cat["title"]
-            )
-            category_id_map[cat["id"]] = new_cat
-            if created and cat.get("parent", 0):
-                parent_cat = category_id_map.get(cat.get("parent", 0), None)
-                if parent_cat:
-                    new_cat.parent = parent_cat
-                    new_cat.save()
+    category_id_map = _import_categories(archive_info) if is_export_file else {}
 
     count = 0
     for zi in z.infolist():
@@ -87,9 +157,10 @@ def import_zipfile(category_id, overwrite, data):
                 wanted_dir = _sanitized_dir(zi.filename)
                 target_fname = slugify(fname) + ext.lower()
 
-                info = {}
-                if is_export_file:
-                    info = json.loads(zi.comment)
+                # An entry without usable metadata (e.g. a file added to an
+                # export later on) is imported like an entry of a plain zip
+                # file.
+                entry_info = _json_or_empty(zi.comment) if is_export_file else {}
 
                 mf = None
                 if overwrite:
@@ -102,7 +173,8 @@ def import_zipfile(category_id, overwrite, data):
 
                 if mf is None:
                     mf = MediaFile()
-                mf.copyright = info.get("copyright", "")
+                # The column is NOT NULL
+                mf.copyright = entry_info.get("copyright") or ""
                 content = ContentFile(z.read(zi.filename))
                 if overwrite:
                     # Store the file at its path from the ZIP file instead of
@@ -118,32 +190,8 @@ def import_zipfile(category_id, overwrite, data):
                 mf.save()
 
                 found_metadata = False
-                if is_export_file:
-                    try:
-                        for tr in info["translations"]:
-                            found_metadata = True
-                            mt, _mt_created = (
-                                MediaFileTranslation.objects.get_or_create(
-                                    parent=mf, language_code=tr["lang"]
-                                )
-                            )
-                            mt.caption = tr["caption"]
-                            # The column is NOT NULL
-                            mt.description = tr.get("description") or ""
-                            mt.save()
-
-                        # Add categories; ids missing from the archive's
-                        # category list are skipped.
-                        mf.categories.set(
-                            [
-                                category_id_map[cat_id]
-                                for cat_id in info.get("categories", [])
-                                if cat_id in category_id_map
-                            ]
-                        )
-                    except (KeyError, TypeError):
-                        # Incomplete or malformed metadata of this entry
-                        pass
+                if entry_info:
+                    found_metadata = _apply_metadata(mf, entry_info, category_id_map)
 
                 if not found_metadata:
                     mt = MediaFileTranslation()

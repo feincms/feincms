@@ -80,6 +80,39 @@ class MediaLibraryZipImportTest(TestCase):
         buf.seek(0)
         return buf
 
+    def export_zip(self, entries, categories=()):
+        """
+        Build a FeinCMS export in memory. ``entries`` maps file names to their
+        comments; ``bytes`` are used as they are, anything else as JSON.
+        """
+
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.comment = json.dumps(
+                {"export_magic": export_magic, "categories": list(categories)}
+            ).encode()
+            for name, comment in entries.items():
+                info = zipfile.ZipInfo(name)
+                info.comment = (
+                    comment
+                    if isinstance(comment, bytes)
+                    else json.dumps(comment).encode()
+                )
+                z.writestr(info, "content")
+        buf.seek(0)
+        return buf
+
+    def captions(self, name):
+        mediafile = MediaFile.objects.get(file__endswith=name)
+        return sorted(mediafile.translations.values_list("language_code", "caption"))
+
+    def caption(self, name):
+        return MediaFile.objects.get(file__endswith=name).translations.get().caption
+
+    def category_slugs(self, name):
+        mediafile = MediaFile.objects.get(file__endswith=name)
+        return sorted(mediafile.categories.values_list("slug", flat=True))
+
     def test_file_info_escapes_file_name(self):
         # A file name as written by older versions of the ZIP import
         name = f'medialibrary/x">{PAYLOAD}/pwn.txt'
@@ -177,21 +210,108 @@ class MediaLibraryZipImportTest(TestCase):
         )
 
     def test_import_translation_without_description(self):
-        buf = io.BytesIO()
-        with zipfile.ZipFile(buf, "w") as z:
-            z.comment = json.dumps({"export_magic": export_magic}).encode()
-            info = zipfile.ZipInfo("first.txt")
-            info.comment = json.dumps(
-                {"translations": [{"lang": "en", "caption": "Caption"}]}
-            ).encode()
-            z.writestr(info, "content")
-        buf.seek(0)
+        buf = self.export_zip(
+            {"first.txt": {"translations": [{"lang": "en", "caption": "Caption"}]}}
+        )
 
         self.assertEqual(import_zipfile(None, False, buf), 1)
         translation = MediaFile.objects.get().translations.get()
         self.assertEqual(
             (translation.caption, translation.description), ("Caption", "")
         )
+
+    def test_import_export_entry_without_metadata(self):
+        # e.g. a file added to an export with ``zip`` has an empty comment
+        metadata = {"translations": [{"lang": "en", "caption": "Caption"}]}
+        buf = self.export_zip(
+            {
+                "first.txt": metadata,
+                "empty_comment.txt": b"",
+                "invalid_json.txt": b"{",
+                "list.txt": [],
+                "null.txt": None,
+                "last.txt": metadata,
+            }
+        )
+
+        self.assertEqual(import_zipfile(None, False, buf), 6)
+        self.assertEqual(self.caption("first.txt"), "Caption")
+        self.assertEqual(self.caption("last.txt"), "Caption")
+        self.assertEqual(self.caption("empty_comment.txt"), "empty comment")
+        self.assertEqual(self.caption("invalid_json.txt"), "invalid json")
+        self.assertEqual(self.caption("list.txt"), "list")
+        self.assertEqual(self.caption("null.txt"), "null")
+
+    def test_import_incomplete_translations(self):
+        buf = self.export_zip(
+            {
+                "no_lang.txt": {"translations": [{"caption": "Caption"}]},
+                "no_caption.txt": {"translations": [{"lang": "en"}]},
+                "null_caption.txt": {"translations": [{"lang": "en", "caption": None}]},
+                "mixed.txt": {
+                    "translations": [
+                        "junk",
+                        {"caption": "Caption"},
+                        {"lang": "de", "caption": "Deutsch"},
+                    ]
+                },
+                "not_a_list.txt": {"translations": "junk"},
+            }
+        )
+
+        self.assertEqual(import_zipfile(None, False, buf), 5)
+        self.assertEqual(self.caption("no_lang.txt"), "no lang")
+        self.assertEqual(self.caption("no_caption.txt"), "no caption")
+        self.assertEqual(self.caption("null_caption.txt"), "")
+        self.assertEqual(self.captions("mixed.txt"), [("de", "Deutsch")])
+        self.assertEqual(self.caption("not_a_list.txt"), "not a list")
+
+    def test_import_categories_without_translations(self):
+        categories = [{"id": 1, "title": "One", "slug": "one", "parent": 0}]
+        buf = self.export_zip(
+            {
+                "first.txt": {"categories": [1]},
+                "second.txt": {"categories": 1, "translations": []},
+                "third.txt": {"categories": [[1], {"id": 1}, 1]},
+            },
+            categories,
+        )
+
+        self.assertEqual(import_zipfile(None, False, buf), 3)
+        self.assertEqual(self.category_slugs("first.txt"), ["one"])
+        self.assertEqual(self.caption("first.txt"), "first")
+        self.assertEqual(self.category_slugs("second.txt"), [])
+        self.assertEqual(self.category_slugs("third.txt"), ["one"])
+
+    def test_import_incomplete_categories(self):
+        categories = [
+            "junk",
+            {"id": 1, "title": "No slug"},
+            {"id": 2, "slug": "no-title"},
+            {"title": "No id", "slug": "no-id"},
+            {"id": 4, "title": "Parent", "slug": "parent", "parent": 0, "level": 1},
+            {"id": 5, "title": "Child", "slug": "child", "parent": 4, "level": 2},
+        ]
+        buf = self.export_zip({"first.txt": {"categories": [1, 2, 4, 5]}}, categories)
+
+        self.assertEqual(import_zipfile(None, False, buf), 1)
+        self.assertEqual(self.category_slugs("first.txt"), ["child", "parent"])
+        self.assertEqual(
+            sorted(Category.objects.values_list("slug", flat=True)),
+            ["child", "parent"],
+        )
+        self.assertEqual(Category.objects.get(slug="child").parent.slug, "parent")
+
+    def test_import_duplicate_existing_categories(self):
+        # Slugs aren't unique
+        Category.objects.create(title="Duplicate", slug="duplicate")
+        Category.objects.create(title="Duplicate", slug="duplicate")
+        categories = [{"id": 7, "title": "Duplicate", "slug": "duplicate"}]
+        buf = self.export_zip({"first.txt": {"categories": [7]}}, categories)
+
+        self.assertEqual(import_zipfile(None, False, buf), 1)
+        self.assertEqual(self.category_slugs("first.txt"), ["duplicate"])
+        self.assertEqual(Category.objects.count(), 2)
 
 
 class MediaLibraryActionPermissionsTest(TestCase):
