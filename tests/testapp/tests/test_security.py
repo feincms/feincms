@@ -4,7 +4,7 @@ import shutil
 import tempfile
 import zipfile
 
-from django.contrib.auth.models import User
+from django.contrib.auth.models import Permission, User
 from django.contrib.sites.models import Site
 from django.test import TestCase, override_settings
 
@@ -122,3 +122,36 @@ class MediaLibraryZipImportTest(TestCase):
                 feincms_settings.FEINCMS_MEDIALIBRARY_UPLOAD_TO.split("%")[0]
             )
         )
+
+
+class MediaLibraryActionPermissionsTest(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("viewer", is_staff=True)
+        self.user.user_permissions.add(
+            Permission.objects.get(
+                content_type__app_label="medialibrary", codename="view_mediafile"
+            )
+        )
+        self.client.force_login(self.user)
+
+        self.category = Category.objects.create(title="Category", slug="category")
+        self.mediafile = MediaFile.objects.create(file="somefile.jpg")
+
+    def test_actions_not_offered(self):
+        response = self.client.get("/admin/medialibrary/mediafile/")
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "assign_category")
+        self.assertNotContains(response, "save_as_zipfile")
+
+    def test_assign_category_refused(self):
+        self.client.post(
+            "/admin/medialibrary/mediafile/",
+            {
+                "action": "assign_category",
+                "_selected_action": [self.mediafile.pk],
+                "index": 0,
+                "category": self.category.pk,
+                "apply": 1,
+            },
+        )
+        self.assertFalse(self.mediafile.categories.exists())

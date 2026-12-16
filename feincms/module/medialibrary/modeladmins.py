@@ -40,7 +40,10 @@ class CategoryAdmin(admin.ModelAdmin):
 
 
 # ------------------------------------------------------------------------
-@admin.action(description=_("Add selected media files to category"))
+@admin.action(
+    description=_("Add selected media files to category"),
+    permissions=["change"],
+)
 def assign_category(modeladmin, request, queryset):
     class AddCategoryForm(forms.Form):
         _selected_action = forms.CharField(widget=forms.MultipleHiddenInput)
@@ -80,7 +83,10 @@ def assign_category(modeladmin, request, queryset):
 
 
 # -------------------------------------------------------------------------
-@admin.action(description=_("Export selected media files as zip file"))
+@admin.action(
+    description=_("Export selected media files as zip file"),
+    permissions=["change"],
+)
 def save_as_zipfile(modeladmin, request, queryset):
     from .zip import export_zipfile
 
