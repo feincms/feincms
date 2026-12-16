@@ -10,6 +10,8 @@ Next version
   3.11 or better is required now.
 - Dropped support for Django 3.2, which has reached its end of life. Django
   4.2 or better is required now.
+- The item editor's add view no longer crashes when a POST request lacks the
+  ``template_key``; the form reports the missing field instead.
 
 v26.12.1 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~

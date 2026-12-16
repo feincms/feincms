@@ -155,9 +155,11 @@ class ItemEditor(ExtensionModelAdmin):
 
         # If there are errors in the form, we need to preserve the object's
         # template as it was set when the user attempted to save it, so that
-        # the same regions appear on screen.
+        # the same regions appear on screen. The POST may lack template_key
+        # (field not in the form, incomplete request); keep the default then.
         if request.method == "POST" and hasattr(self.model, "_feincms_templates"):
-            context["original"].template_key = request.POST["template_key"]
+            if template_key := request.POST.get("template_key"):
+                context["original"].template_key = template_key
 
         context.update(self.get_extra_context(request))
         context.update(kwargs.get("extra_context", {}))
