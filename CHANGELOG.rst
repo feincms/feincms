@@ -6,6 +6,9 @@ Change log
 Next version
 ~~~~~~~~~~~~
 
+v26.12.2 (2026-12-16)
+~~~~~~~~~~~~~~~~~~~~~
+
 - Dropped support for Python 3.10, which has reached its end of life. Python
   3.11 or better is required now.
 - Dropped support for Django 3.2, which has reached its end of life. Django
