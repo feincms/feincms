@@ -218,7 +218,7 @@ class MediaFileBase(models.Model, ExtensionsMixin, TranslatedObjectMixin):
         try:
             self.file.storage.delete(name)
         except Exception as e:
-            logger.warn(f"Cannot delete media file {name}: {e}")
+            logger.warning("Cannot delete media file %s: %s", name, e)
 
 
 # ------------------------------------------------------------------------
