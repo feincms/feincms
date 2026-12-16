@@ -28,14 +28,6 @@ v26.10.1 (2026-10-24)
 
 - Dropped support for Python 3.8 and 3.9; both versions have reached their end
   of life. Python 3.10 or better is required now.
-- Fixed double submission issue when changing page templates in the admin by
-  disabling submit buttons after template change confirmation.
-- Added end-to-end tests using Playwright to verify browser-based functionality.
-  Run with ``tox -e e2e``.
-- Optimized JavaScript performance by using JSON strings instead of inline
-  JavaScript structures and removing whitespace from JSON output.
-- Removed IE8 compatibility shims (``Array.indexOf``).
-- Dropped legacy clearfix CSS hack.
 - Replaced the raw SQL ``LENGTH()`` in ``Page.objects.best_match_for_path``
   with Django's ``Length`` database function, fixing page lookups on
   databases without a ``LENGTH`` function such as MSSQL.
@@ -47,6 +39,19 @@ v26.10.1 (2026-10-24)
 - Redirects to a page's translation now fall back to the original target if
   the translation is inactive instead of redirecting to a 404.
 - Added Django 6.0 and 6.1 and Python 3.14 and 3.15 support.
+
+
+v26.2.1 (2026-02-11)
+~~~~~~~~~~~~~~~~~~~~
+
+- Fixed double submission issue when changing page templates in the admin by
+  disabling submit buttons after template change confirmation.
+- Added end-to-end tests using Playwright to verify browser-based functionality.
+  Run with ``tox -e e2e``.
+- Optimized JavaScript performance by using JSON strings instead of inline
+  JavaScript structures and removing whitespace from JSON output.
+- Removed IE8 compatibility shims (``Array.indexOf``).
+- Dropped legacy clearfix CSS hack.
 
 
 v25.5.1 (2025-05-05)
