@@ -168,7 +168,9 @@ def _import_entry(
         mf = MediaFile()
     # The column is NOT NULL
     mf.copyright = entry_info.get("copyright") or ""
-    content = ContentFile(z.read(zi.filename))
+    # By ZipInfo, not by name: with duplicate names, a name always reads the
+    # last entry
+    content = ContentFile(z.read(zi))
     if overwrite:
         # Store the file at its path from the ZIP file instead of the field's
         # upload_to. (Don't change upload_to, it is shared by all media

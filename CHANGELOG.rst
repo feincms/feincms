@@ -28,6 +28,8 @@ Next version
 - The media library's ZIP import uses ``/`` in storage paths on Windows too
   when overwriting files; before, the directories of the archive's entries
   were joined with ``\``.
+- The media library's ZIP import reads every entry of an archive with
+  duplicate file names; before, all of them got the content of the last one.
 
 v26.12.1 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~

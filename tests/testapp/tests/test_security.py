@@ -3,6 +3,7 @@ import json
 import os
 import shutil
 import tempfile
+import warnings
 import zipfile
 
 from django.contrib.auth.models import Permission, User
@@ -160,6 +161,21 @@ class MediaLibraryZipImportTest(TestCase):
                 feincms_settings.FEINCMS_MEDIALIBRARY_UPLOAD_TO.split("%")[0]
             )
         )
+
+    def test_import_duplicate_entry_names(self):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z, warnings.catch_warnings():
+            warnings.simplefilter("ignore", UserWarning)  # "Duplicate name"
+            z.writestr("a.txt", "one")
+            z.writestr("a.txt", "two")
+        buf.seek(0)
+
+        self.assertEqual(import_zipfile(None, False, buf), 2)
+        contents = []
+        for mediafile in MediaFile.objects.all():
+            with mediafile.file.open("rb") as f:
+                contents.append(f.read())
+        self.assertEqual(sorted(contents), [b"one", b"two"])
 
     def test_import_overwrite_twice_keeps_caption(self):
         self.assertEqual(import_zipfile(None, True, self.zipfile("dir/a_b.txt")), 1)
