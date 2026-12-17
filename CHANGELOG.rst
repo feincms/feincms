@@ -12,7 +12,8 @@ in this version.
 - Dropped support for Django 4.2. Django 5.2 or better is required now.
 - **Backwards incompatible:** The ``ItemEditor`` is now built on
   django-content-editor's ``ContentEditor``. Add ``"content_editor"`` to
-  ``INSTALLED_APPS``. Content blocks are reordered with CSS instead of moving
+  ``INSTALLED_APPS``; a system check (``feincms.E001``) reports it when it's
+  missing. Content blocks are reordered with CSS instead of moving
   their forms around, which fixes the crashes when adding, moving and
   deleting content blocks before saving. Changes:
 

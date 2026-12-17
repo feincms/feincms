@@ -8,8 +8,10 @@ import warnings
 
 from content_editor.admin import ContentEditor, ContentEditorInline
 from django import forms
+from django.apps import apps
 from django.contrib.admin.utils import unquote
 from django.contrib.auth import get_permission_codename
+from django.core import checks
 from django.http import Http404
 from django.utils.translation import gettext
 
@@ -59,6 +61,20 @@ class ItemEditor(ExtensionModelAdmin, ContentEditor):
     It does not have any public API except from everything inherited from'
     the standard ``ModelAdmin`` class.
     """
+
+    def check(self, **kwargs):
+        errors = super().check(**kwargs)
+        if not apps.is_installed("content_editor"):
+            errors.append(
+                checks.Error(
+                    '"content_editor" must be in INSTALLED_APPS.',
+                    hint="The ItemEditor is built on django-content-editor"
+                    " and needs its templates and static files.",
+                    obj=self.__class__,
+                    id="feincms.E001",
+                )
+            )
+        return errors
 
     def get_inline_instances(self, request, *args, **kwargs):
         inline_instances = super().get_inline_instances(request, *args, **kwargs)
