@@ -3,7 +3,13 @@
 <form method="post" action=".">
     {% csrf_token %}
     <table>
-        {{ form }}
+        {% if form.non_field_errors %}<tr><td colspan="2">{{ form.non_field_errors }}</td></tr>{% endif %}
+        {% for field in form %}
+        <tr{% if field.name == "website" %} style="display: none" aria-hidden="true"{% endif %}>
+            <th>{{ field.label_tag }}</th>
+            <td>{{ field.errors }}{{ field }}</td>
+        </tr>
+        {% endfor %}
         <tr class="submit">
             <td>&nbsp;</td>
             <td><input type="submit" value="{% trans "Submit" %}" /></td>

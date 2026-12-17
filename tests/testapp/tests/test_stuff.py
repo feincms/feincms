@@ -11,11 +11,14 @@ import time
 import zoneinfo
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from unittest import mock
 
 from django.conf import settings
+from django.core import mail
 from django.core.exceptions import ImproperlyConfigured
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
+from django.core.mail import EmailMessage
 from django.core.management import call_command
 from django.http import HttpResponse
 from django.test import TestCase, override_settings
@@ -301,3 +304,58 @@ class MatchModelStringTest(TestCase):
         self.assertEqual(match_model_string("page.page:1"), ("page", "page", 1))
         self.assertIsNone(match_model_string("pageXpage:1"))
         self.assertIsNone(match_model_string("/page/"))
+
+
+class ContactFormContentTest(TestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        from feincms.content.contactform.models import ContactFormContent
+        from testapp.models import ExampleCMSBase
+
+        cls.content_type = ExampleCMSBase.content_type_for(
+            ContactFormContent
+        ) or ExampleCMSBase.create_content_type(ContactFormContent)
+
+    def post(self, **data):
+        from django.contrib.auth.models import AnonymousUser
+        from django.test import RequestFactory
+
+        content = self.content_type(email="office@example.com", subject="Hello")
+        request = RequestFactory().post(
+            "/",
+            {
+                "name": "Visitor",
+                "email": "visitor@example.org",
+                "subject": "Hi",
+                **data,
+            },
+        )
+        request.user = AnonymousUser()
+        return content, content.process(request)
+
+    @override_settings(DEFAULT_FROM_EMAIL="site@example.com")
+    def test_send(self):
+        _content, response = self.post(content="Message")
+        self.assertEqual(response["Location"], "?_cf_thanks=1")
+        (message,) = mail.outbox
+        self.assertEqual(message.from_email, "site@example.com")
+        self.assertEqual(message.to, ["office@example.com"])
+        self.assertEqual(message.reply_to, ["visitor@example.org"])
+        self.assertIn("Message", message.body)
+        self.assertNotIn("website", message.body)
+
+    def test_honeypot(self):
+        _content, response = self.post(website="http://spam.example.com")
+        self.assertEqual(response["Location"], "?_cf_thanks=1")
+        self.assertEqual(mail.outbox, [])
+
+    def test_send_fails(self):
+        with (
+            mock.patch.object(EmailMessage, "send", side_effect=OSError("down")),
+            self.assertLogs("feincms.content.contactform.models", "ERROR"),
+        ):
+            content, response = self.post()
+        self.assertIsNone(response)
+        self.assertIn("could not be sent", content.render())
+        self.assertIn('style="display: none"', content.render())

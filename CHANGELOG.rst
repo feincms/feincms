@@ -112,6 +112,13 @@ in this version.
   inactive pages skipped the check, the tree editor didn't check at all, and
   editing a page checked its stored parent instead of the new one. Pages
   already below such a page can still be edited.
+- ``ContactFormContent`` sends its mails from ``DEFAULT_FROM_EMAIL`` with the
+  visitor's address as ``Reply-To``; before, the visitor's address was the
+  sender, which fails SPF and DMARC checks on most hosts. Sending errors are
+  logged and shown in the form instead of being silently ignored. The default
+  form has a honeypot field (``website``), hidden by the default template:
+  submissions which fill it in aren't sent. Custom ``form.html`` templates
+  should hide the field too.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~

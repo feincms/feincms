@@ -321,6 +321,11 @@ Contact form content
 Simple contact form. Also serves as an example how forms might be used inside
 content types.
 
+Mails are sent from ``DEFAULT_FROM_EMAIL`` to the address configured in the
+content, with the visitor's address as ``Reply-To``. The default form has a
+honeypot field called ``website`` against spam; templates rendering the form
+have to hide it (the default ``content/contactform/form.html`` does).
+
 Inline files
 ------------
 .. module:: feincms.content.file.models
