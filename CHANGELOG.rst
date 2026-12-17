@@ -132,6 +132,8 @@ in this version.
 - Media library categories with subcategories can't get a parent in the
   admin anymore, which created a third level. Categories have two levels:
   only root categories can be parents.
+- Documented how to switch the rich text editor to the bundled TinyMCE 7
+  template, and its GPL license. TinyMCE 4 stays the default.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~
