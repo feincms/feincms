@@ -12,28 +12,22 @@ from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 from mptt.forms import MPTTAdminForm
 
+from feincms.utils import get_model_instance, match_model_string
+
 
 class RedirectToWidget(ForeignKeyRawIdWidget):
-    def label_for_value(self, value):
-        match = re.match(
-            # XXX this regex would be available as .models.REDIRECT_TO_RE
-            r"^(?P<app_label>\w+).(?P<model_name>\w+):(?P<pk>\d+)$",
-            value,
-        )
-
-        if match:
-            matches = match.groupdict()
-            model = apps.get_model(matches["app_label"], matches["model_name"])
-            try:
-                instance = model._default_manager.get(pk=int(matches["pk"]))
-                return (
-                    f"&nbsp;<strong>{instance} ({instance.get_absolute_url()})</strong>"
-                )
-
-            except model.DoesNotExist:
-                pass
-
-        return ""
+    def label_and_url_for_value(self, value):
+        """
+        Show the object referenced by ``app_label.model_name:pk`` values
+        """
+        match = match_model_string(value) if value else None
+        instance = get_model_instance(*match) if match else None
+        if instance is None:
+            return "", ""
+        try:
+            return str(instance), instance.get_absolute_url()
+        except AttributeError:
+            return str(instance), ""
 
 
 # ------------------------------------------------------------------------

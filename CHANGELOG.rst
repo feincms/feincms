@@ -63,6 +63,8 @@ in this version.
 - Pages whose ``redirect_to`` names an unknown model (e.g. one which has been
   removed) no longer crash with a ``LookupError``; ``get_model_instance()``
   returns ``None`` for them.
+- The page admin shows the object referenced by ``redirect_to`` next to the
+  field again; the widget overrode a method Django stopped calling in 2.1.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~

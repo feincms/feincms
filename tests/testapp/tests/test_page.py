@@ -1738,6 +1738,26 @@ class PagesTestCase(TestCase):
         # to its "nosuchapp.nosuchmodel" scheme
         self.assertEqual(self.client.get("/redirect/").status_code, 400)
 
+    def test_redirect_to_widget_label(self):
+        self.create_default_page_set()
+        user = User.objects.get(username="test")
+        self.login()
+
+        def change_form(redirect_to):
+            Page.objects.filter(pk=2).update(redirect_to=redirect_to)
+            response = self.client.get("/admin/page/page/2/change/")
+            self.assertEqual(response.status_code, 200)
+            return response
+
+        self.assertContains(
+            change_form("page.page:1"), '<strong><a href="/test-page/">Test page</a>'
+        )
+        self.assertContains(
+            change_form(f"auth.user:{user.pk}"), "<strong>test</strong>"
+        )
+        for redirect_to in ["nosuchapp.nosuchmodel:1", "page.page:42", "/test-page/"]:
+            self.assertNotContains(change_form(redirect_to), '<a href="/test-page/">')
+
     def test_35_redirect_to_inactive_translation(self):
         welcome = self.create_page(title="welcome", active=True, language="en")
         self.create_page(
