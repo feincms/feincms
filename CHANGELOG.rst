@@ -11,9 +11,9 @@ in this version.
 
 - Dropped support for Django 4.2. Django 5.2 or better is required now.
 - **Backwards incompatible:** The ``TreeEditor`` is now built on
-  django-mptt's ``DraggableMPTTAdmin`` (it requires a django-mptt version
-  with ``DraggableMPTTAdmin.move_node``). The drag and drop, collapsing and
-  keyboard navigation code comes from django-mptt; FeinCMS keeps the
+  django-mptt's ``DraggableMPTTAdmin`` (it requires django-mptt 0.23 or
+  better). The drag and drop, collapsing and keyboard navigation code
+  comes from django-mptt; FeinCMS keeps the
   editable booleans, object permissions, ``indented_short_title`` and the
   actions column. Changes:
 

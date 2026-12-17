@@ -8,7 +8,6 @@ from functools import reduce
 
 from django.contrib.admin.views import main
 from django.contrib.auth import get_permission_codename
-from django.core.exceptions import ImproperlyConfigured
 from django.db.models import Q
 from django.http import (
     HttpResponse,
@@ -166,13 +165,6 @@ class ChangeList(main.ChangeList):
                 item.feincms_changeable
                 and self.model_admin.has_add_permission(request, item)
             )
-
-
-if not hasattr(DraggableMPTTAdmin, "move_node"):  # pragma: no cover
-    raise ImproperlyConfigured(
-        "The TreeEditor needs a version of django-mptt with"
-        " DraggableMPTTAdmin.move_node."
-    )
 
 
 # ------------------------------------------------------------------------
