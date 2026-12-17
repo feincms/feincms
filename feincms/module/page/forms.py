@@ -164,6 +164,20 @@ class PageAdminForm(MPTTAdminForm):
         if sites_is_installed and "site" in cleaned_data:
             active_pages = active_pages.filter(site=cleaned_data["site"])
 
+        # Check the parent when a page is attached to it, but don't stop
+        # editing pages which are below a leaf page already
+        parent = cleaned_data.get("parent")
+        if (
+            parent
+            and parent.pk != self.instance.parent_id
+            and parent.template.enforce_leaf
+        ):
+            self._errors["parent"] = self.error_class(
+                [_("This page does not allow attachment of child pages")]
+            )
+            del cleaned_data["parent"]
+            return cleaned_data
+
         # Convert PK in redirect_to field to something nicer for the future
         redirect_to = cleaned_data.get("redirect_to")
         if redirect_to and re.match(r"^\d+$", redirect_to):
@@ -206,12 +220,6 @@ class PageAdminForm(MPTTAdminForm):
                 [_("This URL is already taken by another active page.")]
             )
             del cleaned_data["active"]
-
-        if parent and parent.template.enforce_leaf:
-            self._errors["parent"] = self.error_class(
-                [_("This page does not allow attachment of child pages")]
-            )
-            del cleaned_data["parent"]
 
         return cleaned_data
 

@@ -511,6 +511,17 @@ class TreeEditor(ExtensionModelAdmin):
             self.message_user(request, _("No permission"))
             return HttpResponse("FAIL")
 
+        if (
+            new_parent is not None
+            and new_parent.pk
+            != getattr(cut_item, f"{cut_item._mptt_meta.parent_attr}_id")
+            and getattr(getattr(new_parent, "template", None), "enforce_leaf", False)
+        ):
+            self.message_user(
+                request, _("This page does not allow attachment of child pages")
+            )
+            return HttpResponse("FAIL")
+
         try:
             tree_manager.move_node(cut_item, pasted_on, position)
         except InvalidMove as e:

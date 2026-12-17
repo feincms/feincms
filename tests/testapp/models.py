@@ -23,6 +23,15 @@ Page.register_templates(
         "regions": (("main", "Main region"), ("sidebar", "Sidebar", "inherited")),
     }
 )
+Page.register_templates(
+    {
+        "key": "leaf",
+        "title": "Leaf Template",
+        "path": "base.html",
+        "regions": (("main", "Main region"),),
+        "enforce_leaf": True,
+    }
+)
 Page.create_content_type(RawContent)
 Page.create_content_type(
     MediaFileContent, TYPE_CHOICES=(("default", "Default position"),)

@@ -70,7 +70,7 @@ class PagesTestCase(TestCase):
         self.assertTrue(self.client.login(username="test", password="test"))
 
     def create_page_through_admin(
-        self, title="Test page", parent="", query="", **kwargs
+        self, title="Test page", parent="", query="", path="add/", **kwargs
     ):
         dic = {
             "title": title,
@@ -113,7 +113,7 @@ class PagesTestCase(TestCase):
             "sectioncontent_set-MAX_NUM_FORMS": 10,
         }
         dic.update(kwargs)
-        return self.client.post("/admin/page/page/add/" + query, dic)
+        return self.client.post("/admin/page/page/" + path + query, dic)
 
     def create_default_page_set_through_admin(self):
         self.login()
@@ -388,6 +388,56 @@ class PagesTestCase(TestCase):
                 )
             ],
         )
+
+    def test_enforce_leaf(self):
+        leaf = self.create_page("Leaf", template_key="leaf", active=True)
+        below = self.create_page("Below", parent=leaf, active=True)
+        other = self.create_page("Other", active=True)
+        self.login()
+
+        error = "This page does not allow attachment of child pages"
+        for kwargs in [
+            {"active": "1"},
+            {"active": "1", "override_url": "/somewhere/"},
+            {},  # inactive
+        ]:
+            response = self.create_page_through_admin("New", parent=leaf.pk, **kwargs)
+            self.assertContains(response, error)
+        self.assertFalse(Page.objects.filter(title="New").exists())
+
+        # Pages below a leaf page can still be edited
+        response = self.create_page_through_admin(
+            "Below",
+            parent=leaf.pk,
+            active="1",
+            override_url="/below/",
+            path=f"{below.pk}/change/",
+        )
+        self.assertRedirects(response, "/admin/page/page/")
+
+        # ... but not moved below one
+        response = self.create_page_through_admin(
+            "Other", parent=leaf.pk, active="1", path=f"{other.pk}/change/"
+        )
+        self.assertContains(response, error)
+
+        def move(**data):
+            return self.client.post(
+                "/admin/page/page/",
+                {"__cmd": "move_node", **data},
+                headers={"x-requested-with": "XMLHttpRequest"},
+            )
+
+        response = move(position="last-child", cut_item=other.pk, pasted_on=leaf.pk)
+        self.assertContains(response, "FAIL")
+        response = move(position="left", cut_item=other.pk, pasted_on=below.pk)
+        self.assertContains(response, "FAIL")
+        self.assertIsNone(Page.objects.get(pk=other.pk).parent)
+
+        # Reordering below the leaf page is allowed
+        second = self.create_page("Second", parent=leaf, active=True)
+        response = move(position="left", cut_item=second.pk, pasted_on=below.pk)
+        self.assertContains(response, "OK")
 
     def test_07_tree_editor_toggle_boolean(self):
         self.create_default_page_set()

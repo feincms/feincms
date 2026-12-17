@@ -106,6 +106,12 @@ in this version.
 - The media library's ZIP import and export only report expected errors (a
   broken ZIP file, an unknown category, storage errors) as admin messages, and
   log them. Other exceptions aren't hidden behind a message anymore.
+- Templates with ``enforce_leaf`` are checked whenever a page is attached to a
+  page using them: when adding a page, when changing its parent and when
+  moving it in the tree editor. Before, pages with an ``override_url`` or
+  inactive pages skipped the check, the tree editor didn't check at all, and
+  editing a page checked its stored parent instead of the new one. Pages
+  already below such a page can still be edited.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~
