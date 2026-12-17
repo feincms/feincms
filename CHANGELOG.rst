@@ -15,6 +15,8 @@ in this version.
   ``feincms.extensions.*``), ``feincms.content.medialibrary.models`` (use
   ``feincms.module.medialibrary.contents``) and ``feincms.views.decorators``
   (use ``feincms.content.application.models``).
+- Deprecated importing ApplicationContent and its helpers from
+  ``feincms.apps``; import them from ``feincms.content.application.models``.
 - **Security:** Overwriting existing media files with the media library's ZIP
   import also requires the permissions to change and delete media files; before,
   the permission to add media files was enough.

@@ -359,3 +359,12 @@ class ContactFormContentTest(TestCase):
         self.assertIsNone(response)
         self.assertIn("could not be sent", content.render())
         self.assertIn('style="display: none"', content.render())
+
+
+class AppsShimTest(TestCase):
+    def test_deprecated(self):
+        from feincms import apps
+        from feincms.content.application.models import app_reverse
+
+        with self.assertWarnsRegex(DeprecationWarning, "feincms.apps will be removed"):
+            self.assertIs(apps.app_reverse, app_reverse)
