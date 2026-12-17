@@ -368,3 +368,30 @@ class AppsShimTest(TestCase):
 
         with self.assertWarnsRegex(DeprecationWarning, "feincms.apps will be removed"):
             self.assertIs(apps.app_reverse, app_reverse)
+
+
+class VideoContentTest(TestCase):
+    def test_render(self):
+        from feincms.content.video.models import VideoContent
+        from testapp.models import ExampleCMSBase
+
+        content_type = ExampleCMSBase.content_type_for(
+            VideoContent
+        ) or ExampleCMSBase.create_content_type(VideoContent)
+
+        def render(url):
+            return str(content_type(video=url).render())
+
+        self.assertIn(
+            '<iframe src="https://www.youtube.com/embed/zmj1rpzDRZ0"',
+            render("https://www.youtube.com/watch?v=zmj1rpzDRZ0"),
+        )
+        self.assertIn(
+            '<iframe src="//player.vimeo.com/video/123"',
+            render("https://vimeo.com/123"),
+        )
+        # sf.tv is gone, the link is rendered as it is
+        self.assertEqual(
+            render("http://www.sf.tv/videoplayer/abc").strip(),
+            '<a href="http://www.sf.tv/videoplayer/abc">http://www.sf.tv/videoplayer/abc</a>',
+        )

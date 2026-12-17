@@ -126,6 +126,9 @@ in this version.
   form has a honeypot field (``website``), hidden by the default template:
   submissions which fill it in aren't sent. Custom ``form.html`` templates
   should hide the field too.
+- ``VideoContent`` embeds YouTube videos with an ``<iframe>`` instead of Flash.
+  The sf.tv portal has been removed (sf.tv doesn't exist anymore, and the
+  template always showed the same video); those links are rendered as links.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~
