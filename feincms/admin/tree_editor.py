@@ -329,7 +329,7 @@ class TreeEditor(ExtensionModelAdmin):
         try:
             item_id = int(request.POST.get("item_id", None))
             attr = str(request.POST.get("attr", None))
-        except Exception:
+        except (TypeError, ValueError):
             return HttpResponseBadRequest("Malformed request")
 
         if not request.user.is_staff:
