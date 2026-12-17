@@ -99,7 +99,7 @@ Just add the following lines to your ``urls.py`` to get a catch-all URL pattern:
 ::
 
     urlpatterns += [
-        url(r'', include('feincms.urls')),
+        path('', include('feincms.urls')),
     ]
 
 
@@ -267,7 +267,7 @@ The following extensions are available currently:
 
   While it is not required by FeinCMS itself it's still recommended to add
   :class:`django.middleware.locale.LocaleMiddleware` to the
-  ``MIDDLEWARE_CLASSES``; otherwise you will see strange language switching
+  ``MIDDLEWARE``; otherwise you will see strange language switching
   behavior in non-FeinCMS managed views (such as third party apps not integrated
   using :class:`feincms.content.application.models.ApplicationContent` or
   Django's own administration tool).
@@ -390,12 +390,12 @@ Sitemaps
 To create a sitemap that is automatically populated with all pages in your
 Feincms site, add the following to your top-level urls.py::
 
+    from django.contrib.sitemaps.views import sitemap
     from feincms.module.page.sitemap import PageSitemap
     sitemaps = {'pages' : PageSitemap}
 
     urlpatterns += [
-        url(r'^sitemap\.xml$', 'django.contrib.sitemaps.views.sitemap',
-            {'sitemaps': sitemaps}),
+        path('sitemap.xml', sitemap, {'sitemaps': sitemaps}),
     ]
 
 This will produce a default sitemap at the /sitemap.xml url. A sitemap can be

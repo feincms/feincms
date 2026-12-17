@@ -11,7 +11,7 @@ with django-reversion_:
 
 
 * Add ``'reversion'`` to the list of installed applications.
-* Add ``'reversion.middleware.RevisionMiddleware'`` to ``MIDDLEWARE_CLASSES``.
+* Add ``'reversion.middleware.RevisionMiddleware'`` to ``MIDDLEWARE``.
 * Call ``Page.register_with_reversion(**kwargs)`` after all content types have been
   created (after all ``create_content_type`` invocations). You can optionally
   supply kwargs_ that will be passed to ``reversion.register()``.
