@@ -61,7 +61,7 @@ def get_model_instance(app_label, model_name, pk):
 
 
 # ------------------------------------------------------------------------
-REDIRECT_TO_RE = re.compile(r"^(?P<app_label>\w+).(?P<model_name>\w+):(?P<pk>\d+)$")
+REDIRECT_TO_RE = re.compile(r"^(?P<app_label>\w+)\.(?P<model_name>\w+):(?P<pk>\d+)$")
 
 
 def match_model_string(s):

@@ -141,7 +141,7 @@ def get_current_language_code(request):
     if language_code is None:
         logger.warning(
             "Could not access request.LANGUAGE_CODE. Is 'django.middleware."
-            "locale.LocaleMiddleware' in MIDDLEWARE_CLASSES?"
+            "locale.LocaleMiddleware' in MIDDLEWARE?"
         )
     return language_code
 

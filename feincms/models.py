@@ -595,7 +595,7 @@ def create_base_model(inherit_from=models.Model):
             argument. Please note that this will have an effect on the entries
             in ``django_content_type``, on ``related_name`` and on the table
             name used and should therefore not be changed after running
-            ``syncdb`` for the first time.
+            ``migrate`` for the first time.
 
             Name clashes will also happen if a content type has defined a
             relationship and you try to register that content type to more than

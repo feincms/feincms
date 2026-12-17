@@ -78,7 +78,7 @@ class TrackerContentProxy(ContentProxy):
         if cls not in _translation_map_cache:
             # Prime translation map and cache it in the class. This needs to be
             # done late as opposed to at class definition time as not all
-            # information is ready, especially when we are doing a "syncdb" the
+            # information is ready, especially when we are doing a "migrate" the
             # ContentType table does not yet exist
             tmap = {}
             model_to_contenttype = ContentType.objects.get_for_models(

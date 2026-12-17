@@ -81,6 +81,8 @@ in this version.
 - ``lookup_translations(language_code)`` caches the translations it finds under
   the language it was asked for; before, it used the active language, so a
   later ``get_translation()`` could return a translation in the wrong language.
+- ``redirect_to`` values only reference objects when app label and model name
+  are separated by a dot; before, any character matched (e.g. ``pageXpage:1``).
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~

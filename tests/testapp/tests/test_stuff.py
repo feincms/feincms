@@ -292,3 +292,12 @@ class LookupTranslationsTest(TestCase):
             self.assertEqual(mediafile.translation.caption, "English")
             self.assertEqual(mediafile.get_translation("de").caption, "Deutsch")
             self.assertEqual(mediafile.get_translation("en").caption, "English")
+
+
+class MatchModelStringTest(TestCase):
+    def test_match(self):
+        from feincms.utils import match_model_string
+
+        self.assertEqual(match_model_string("page.page:1"), ("page", "page", 1))
+        self.assertIsNone(match_model_string("pageXpage:1"))
+        self.assertIsNone(match_model_string("/page/"))
