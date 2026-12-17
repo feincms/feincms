@@ -1818,6 +1818,27 @@ class PagesTestCase(TestCase):
         response = self.client.get("/sitemap.xml")
         self.assertContains(response, "<url>", status_code=200)
 
+    def test_sitemap_below_inactive_pages(self):
+        from feincms.module.page.sitemap import PageSitemap
+
+        root = self.create_page("Root", active=True)
+        inactive = self.create_page("Inactive", parent=root, active=False)
+        self.create_page("Below inactive", parent=inactive, active=True)
+        child = self.create_page("Child", parent=root, active=True)
+        self.create_page("Grandchild", parent=child, active=True)
+        self.create_page("Other root", active=False)
+
+        pages = PageSitemap(queryset=Page.objects.all()).items()
+        self.assertEqual(
+            [page.title for page in pages], ["Root", "Child", "Grandchild"]
+        )
+        self.assertEqual(
+            [page.title for page in pages],
+            [page.title for page in Page.objects.all() if page.is_active()],
+        )
+        with self.assertNumQueries(2):
+            PageSitemap(queryset=Page.objects.all()).items()
+
     def test_37_invalid_parent(self):
         self.create_default_page_set()
 

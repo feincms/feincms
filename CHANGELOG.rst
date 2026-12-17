@@ -95,6 +95,8 @@ in this version.
   loads whole files into memory. Entries are dated with the files'
   modification time (or the media file's creation date) instead of the inode
   change time. The export runs a few queries instead of several per file.
+- ``PageSitemap`` checks whether the ancestors of pages are active in a
+  subquery instead of running one query per page.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~

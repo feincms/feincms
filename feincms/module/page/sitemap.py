@@ -4,7 +4,7 @@
 
 from django.apps import apps
 from django.contrib.sitemaps import Sitemap
-from django.db.models import Max
+from django.db.models import Count, Max, OuterRef, Subquery
 
 from feincms import settings
 
@@ -79,7 +79,22 @@ class PageSitemap(Sitemap):
         if self.depth_cutoff > 0:
             qs = qs.filter(level__lte=self.max_depth - 1)
 
-        pages = [p for p in qs if p.is_active()]
+        # Same check as Page.is_active(), with one subquery instead of one
+        # query per page: the page and all its ancestors are active
+        active_path = (
+            qs.model.objects.active()
+            .filter(
+                tree_id=OuterRef("tree_id"),
+                lft__lte=OuterRef("lft"),
+                rght__gte=OuterRef("rght"),
+            )
+            .order_by()
+            .values("tree_id")
+            .annotate(count=Count("pk"))
+            .values("count")
+        )
+        qs = qs.annotate(_active_path=Subquery(active_path))
+        pages = [p for p in qs if p.active and (p._active_path or 0) > p.level]
 
         if self.extended_navigation:
             for idx, page in enumerate(pages):
