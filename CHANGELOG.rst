@@ -98,6 +98,11 @@ in this version.
   change time. The export runs a few queries instead of several per file.
 - ``PageSitemap`` checks whether the ancestors of pages are active in a
   subquery instead of running one query per page.
+- The media library's ZIP export is saved to the media files' storage in a
+  ``feincms_exports/`` folder instead of the root of ``MEDIA_ROOT``, so it also
+  works with storages such as S3. Exports older than a day are deleted when
+  the next export runs. Exports created by earlier versions
+  (``export_*.zip`` in ``MEDIA_ROOT``) aren't deleted automatically.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~

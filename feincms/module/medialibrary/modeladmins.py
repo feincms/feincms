@@ -5,7 +5,6 @@
 import os
 
 from django import forms
-from django.conf import settings as django_settings
 from django.contrib import admin, messages
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.contrib.auth.decorators import permission_required
@@ -98,7 +97,8 @@ def save_as_zipfile(modeladmin, request, queryset):
         messages.error(request, _("ZIP file export failed: %s") % str(e))
         return
 
-    return HttpResponseRedirect(os.path.join(django_settings.MEDIA_URL, zip_name))
+    storage = modeladmin.model._meta.get_field("file").storage
+    return HttpResponseRedirect(storage.url(zip_name))
 
 
 # ------------------------------------------------------------------------

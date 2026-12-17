@@ -8,13 +8,15 @@
 
 
 import json
-import os
+import logging
 import posixpath
 import shutil
+import tempfile
 import zipfile
+from datetime import timedelta
 from typing import IO
 
-from django.conf import settings as django_settings
+from django.core.files import File
 from django.core.files.base import ContentFile
 from django.template.defaultfilters import slugify
 from django.utils import timezone
@@ -22,6 +24,8 @@ from django.utils.crypto import get_random_string
 
 from .models import Category, MediaFile, MediaFileTranslation
 
+
+logger = logging.getLogger(__name__)
 
 # ------------------------------------------------------------------------
 export_magic = "feincms-export-01"
@@ -267,20 +271,51 @@ def import_zipfile(
 
 
 # ------------------------------------------------------------------------
+EXPORT_DIR = "feincms_exports"
+EXPORT_MAX_AGE = timedelta(days=1)
+
+
 def export_zipfile(site, queryset):
+    """
+    Export the media files to a ZIP file in the media files' storage and
+    return its name
+    """
+    storage = MediaFile._meta.get_field("file").storage
+    _delete_old_exports(storage)
+
+    # The storage is usually publicly served. The random part (25 chars of
+    # a-z0-9, about 129 bits) makes the URL unguessable; only the admin user
+    # who is redirected there learns it.
     now = timezone.now()
-    # The export lands in MEDIA_ROOT, which is usually publicly served. The
-    # random part (25 chars of a-z0-9, about 129 bits) makes the URL
-    # unguessable; only the admin user who is redirected there learns it.
     nonce = get_random_string(25, "abcdefghijklmnopqrstuvwxyz0123456789")
     zip_name = f"export_{slugify(site.domain)}_{now:%Y%m%d}_{nonce}.zip"
 
-    with zipfile.ZipFile(
-        os.path.join(django_settings.MEDIA_ROOT, zip_name), "w"
-    ) as zip_file:
-        _write_export(zip_file, queryset)
+    # Built locally first, the storage might not support writing in place
+    # (e.g. S3)
+    with tempfile.TemporaryFile() as tmp:
+        with zipfile.ZipFile(tmp, "w") as zip_file:
+            _write_export(zip_file, queryset)
+        tmp.seek(0)
+        return storage.save(posixpath.join(EXPORT_DIR, zip_name), File(tmp))
 
-    return zip_name
+
+def _delete_old_exports(storage):
+    try:
+        _dirs, files = storage.listdir(EXPORT_DIR)
+    except (NotImplementedError, OSError):
+        # Missing directory or a storage which can't list
+        return
+
+    cutoff = timezone.now() - EXPORT_MAX_AGE
+    for name in files:
+        if not name.startswith("export_"):
+            continue
+        path = posixpath.join(EXPORT_DIR, name)
+        try:
+            if storage.get_modified_time(path) < cutoff:
+                storage.delete(path)
+        except (NotImplementedError, OSError):
+            logger.warning("Could not delete the old export %s", path, exc_info=True)
 
 
 def _write_export(zip_file, queryset):

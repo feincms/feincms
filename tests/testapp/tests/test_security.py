@@ -3,13 +3,14 @@ import json
 import os
 import shutil
 import tempfile
+import time
 import warnings
 import zipfile
 from unittest import mock
 
 from django.contrib.auth.models import Permission, User
 from django.contrib.sites.models import Site
-from django.core.files.storage import InMemoryStorage
+from django.core.files.storage import InMemoryStorage, default_storage
 from django.test import TestCase, override_settings
 
 from feincms import settings as feincms_settings
@@ -18,6 +19,7 @@ from feincms.module.medialibrary.models import Category, MediaFile
 from feincms.module.medialibrary.zip import (
     _write_export,
     export_magic,
+    export_zipfile,
     import_zipfile,
 )
 from feincms.module.page.models import Page
@@ -250,14 +252,40 @@ class MediaLibraryZipImportTest(TestCase):
             },
         )
         self.assertEqual(response.status_code, 302)
+        self.assertTrue(response["Location"].startswith("/media/feincms_exports/"))
         name = response["Location"].rsplit("/", 1)[-1]
         # Not guessable: the name ends in about 129 random bits
         self.assertRegex(name, r"^export_[\w-]+_\d{8}_[a-z0-9]{25}\.zip$")
 
-        with zipfile.ZipFile(os.path.join(self.media_root, name)) as z:
+        path = os.path.join(self.media_root, "feincms_exports", name)
+        with zipfile.ZipFile(path) as z:
             self.assertEqual(z.namelist(), [mediafile.file.name])
             self.assertEqual(z.read(mediafile.file.name), b"content")
             self.assertEqual(json.loads(z.comment)["categories"][0]["slug"], "category")
+
+    def test_export_deletes_old_exports(self):
+        import_zipfile(None, False, self.zipfile("first.txt"))
+        site = Site.objects.get_current()
+        old = export_zipfile(site, MediaFile.objects.all())
+        recent = export_zipfile(site, MediaFile.objects.all())
+        two_days_ago = time.time() - 2 * 86400
+        os.utime(default_storage.path(old), (two_days_ago, two_days_ago))
+
+        new = export_zipfile(site, MediaFile.objects.all())
+        self.assertFalse(default_storage.exists(old))
+        self.assertTrue(default_storage.exists(recent))
+        self.assertTrue(default_storage.exists(new))
+
+    def test_export_to_non_local_storage(self):
+        storage = InMemoryStorage()
+        field = MediaFile._meta.get_field("file")
+        with mock.patch.object(field, "storage", storage):
+            import_zipfile(None, False, self.zipfile("first.txt"))
+            site = Site.objects.get_current()
+            name = export_zipfile(site, MediaFile.objects.all())
+            self.assertTrue(name.startswith("feincms_exports/export_"))
+            with storage.open(name) as f, zipfile.ZipFile(f) as z:
+                self.assertEqual(len(z.namelist()), 1)
 
     def test_export_import_roundtrip(self):
         import_zipfile(None, False, self.zipfile("first.txt"))
