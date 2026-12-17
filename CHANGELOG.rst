@@ -21,6 +21,11 @@ in this version.
   their content is rendered.
 - Saving a ``SectionContent`` whose ``cleanse`` callable only takes the HTML no
   longer crashes with an ``AttributeError`` (a Python 2 leftover).
+- ``feincms_load_singleton`` and ``feincms_singleton_url`` log a warning when
+  they can't load the singleton with ``DEBUG = False``; before, they silently
+  returned nothing or ``#broken-link``. ``get_singleton()`` no longer uses an
+  ``assert`` to check that the template is a singleton, which ``python -O``
+  would have skipped.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~

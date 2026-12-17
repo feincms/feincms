@@ -6,13 +6,14 @@ import doctest
 import zoneinfo
 from datetime import UTC, datetime, timedelta
 
+from django.core.exceptions import ImproperlyConfigured
 from django.test import TestCase
 from django.utils.encoding import force_str
 
 import feincms
 from feincms.extensions.datepublisher import granular_now
 from feincms.models import Region, Template
-from feincms.utils import get_object, shorten_string
+from feincms.utils import get_object, get_singleton, get_singleton_url, shorten_string
 from feincms.utils.tuple import AutoRenderTuple
 
 
@@ -144,3 +145,20 @@ class TimezoneTest(TestCase):
 
 
 # ------------------------------------------------------------------------
+
+
+class GetSingletonTest(TestCase):
+    def test_errors(self):
+        # "base" isn't a singleton template
+        with self.assertRaisesMessage(ImproperlyConfigured, "*singleton*"):
+            get_singleton("base")
+        with self.assertRaisesMessage(ImproperlyConfigured, "not a registered"):
+            get_singleton("unknown")
+
+        with self.assertLogs("feincms.utils", "WARNING") as logs:
+            self.assertIsNone(get_singleton("base", raise_exception=False))
+            self.assertEqual(
+                get_singleton_url("base", raise_exception=False), "#broken-link"
+            )
+        self.assertEqual(len(logs.records), 2)
+        self.assertIn("ImproperlyConfigured", logs.output[0])
