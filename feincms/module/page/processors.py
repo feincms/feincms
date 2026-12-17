@@ -150,7 +150,7 @@ def debug_sql_queries_response_processor(verbose=False, file=sys.stderr):
             time += float(q["time"])
 
         print("-" * 60, file=file)
-        print("Total: %d queries, %.3f ms" % (i, time), file=file)
+        print("Total: %d queries, %.3f s" % (i, time), file=file)
         print("-" * 60, file=file)
 
     return processor

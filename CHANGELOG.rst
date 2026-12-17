@@ -54,6 +54,8 @@ in this version.
   their name survives ``slugify()`` (e.g. ``中文.jpg``); before, they became
   hidden files such as ``.jpg``. Overwriting no longer crashes when several
   media files share the same file.
+- ``debug_sql_queries_response_processor`` labels the total query time with
+  ``s`` instead of ``ms``; Django records it in seconds.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~
