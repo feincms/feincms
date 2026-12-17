@@ -3,16 +3,26 @@
 
 
 import doctest
+import io
+import os
+import shutil
+import tempfile
+import time
 import zoneinfo
 from datetime import UTC, datetime, timedelta
 
+from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
-from django.test import TestCase
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
+from django.test import TestCase, override_settings
 from django.utils.encoding import force_str
+from PIL import Image
 
 import feincms
 from feincms.extensions.datepublisher import granular_now
 from feincms.models import Region, Template
+from feincms.templatetags.feincms_thumbnail import Thumbnailer
 from feincms.utils import get_object, get_singleton, get_singleton_url, shorten_string
 from feincms.utils.tuple import AutoRenderTuple
 
@@ -173,3 +183,35 @@ class TranslationInlineTest(TestCase):
             admin_translationinline(MediaFileTranslation).__name__,
             "MediaFileTranslationInline",
         )
+
+
+class ThumbnailTest(TestCase):
+    def setUp(self):
+        self.media_root = tempfile.mkdtemp()
+        media_root = override_settings(MEDIA_ROOT=self.media_root)
+        media_root.enable()
+        self.addCleanup(media_root.disable)
+        self.addCleanup(shutil.rmtree, self.media_root)
+
+    def save_image(self, name, size, mode="RGB", format="PNG"):
+        buf = io.BytesIO()
+        Image.new(mode, size).save(buf, format)
+        default_storage.delete(name)
+        return default_storage.save(name, ContentFile(buf.getvalue()))
+
+    def image_size(self, name):
+        with default_storage.open(name) as f, Image.open(f) as image:
+            return image.size
+
+    def test_stale_thumbnail_regenerates(self):
+        name = self.save_image("image.png", (100, 100))
+        url = str(Thumbnailer(name, "50x50"))
+        miniature = url.removeprefix(settings.MEDIA_URL)
+        self.assertEqual(self.image_size(miniature), (50, 50))
+
+        self.save_image(name, (100, 50))
+        # Make the original newer than the thumbnail
+        later = time.time() + 10
+        os.utime(default_storage.path(name), (later, later))
+        self.assertEqual(str(Thumbnailer(name, "50x50")), url)
+        self.assertEqual(self.image_size(miniature), (50, 25))

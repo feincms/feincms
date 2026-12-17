@@ -36,6 +36,9 @@ in this version.
 - Inlines created by ``admin_translationinline()`` are named after the
   translation model, e.g. ``MediaFileTranslationInline``; before, all of them
   were called ``ModelBaseInline``.
+- The ``thumbnail`` and ``cropscale`` filters regenerate thumbnails when the
+  original image is newer; they called a storage method removed in Django 2.0,
+  so thumbnails were never updated.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~

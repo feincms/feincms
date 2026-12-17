@@ -76,9 +76,9 @@ class Thumbnailer:
             generate = True
         else:
             try:
-                generate = storage.modified_time(miniature) < storage.modified_time(
-                    filename
-                )
+                generate = storage.get_modified_time(
+                    miniature
+                ) < storage.get_modified_time(filename)
             except (NotImplementedError, AttributeError):
                 # storage does NOT support modified_time
                 generate = False
