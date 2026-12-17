@@ -9,7 +9,8 @@ Installation
 
 This document describes the steps needed to install FeinCMS.
 
-FeinCMS requires a working installation of Django_ version 1.7 or better
+FeinCMS requires Python 3.11 or better and a working installation of Django_
+version 5.2 or better.
 See the Django_ documentation for how to install and configure Django.
 
 You can download a stable release of FeinCMS using ``pip``. Pip will install

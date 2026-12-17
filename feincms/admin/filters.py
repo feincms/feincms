@@ -6,7 +6,6 @@
 
 from operator import itemgetter
 
-import django
 from django.contrib.admin.filters import ChoicesFieldListFilter
 from django.db.models import Count
 from django.utils.html import format_html
@@ -57,11 +56,8 @@ class ParentFieldListFilter(ChoicesFieldListFilter):
             "display": _("All"),
         }
 
-        # Pre Django 5 lookup_val would be a scalar, now it can do multiple
-        # selections and thus is a list. Deal with that.
+        # A list, since Django 5 supports multiple selections
         lookup_vals = self.lookup_val
-        if lookup_vals is not None and django.VERSION < (5,):
-            lookup_vals = [lookup_vals]
 
         for pk, title in self.lookup_choices:
             yield {
@@ -105,11 +101,8 @@ class CategoryFieldListFilter(ChoicesFieldListFilter):
             "display": _("All"),
         }
 
-        # Pre Django 5 lookup_val would be a scalar, now it can do multiple
-        # selections and thus is a list. Deal with that.
+        # A list, since Django 5 supports multiple selections
         lookup_vals = self.lookup_val
-        if lookup_vals is not None and django.VERSION < (5,):
-            lookup_vals = [lookup_vals]
 
         for pk, title in self.lookup_choices:
             yield {

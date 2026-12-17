@@ -9,6 +9,7 @@ Next version
 Thanks to Martin J. Laubach for the code review which found the problems fixed
 in this version.
 
+- Dropped support for Django 4.2. Django 5.2 or better is required now.
 - **Security:** Overwriting existing media files with the media library's ZIP
   import also requires the permissions to change and delete media files; before,
   the permission to add media files was enough.
