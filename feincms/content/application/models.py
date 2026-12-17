@@ -1,8 +1,6 @@
 import warnings
 from collections import OrderedDict
-from email.utils import parsedate
 from functools import partial, wraps
-from time import mktime
 
 from django.conf import settings
 from django.core.cache import cache
@@ -18,7 +16,7 @@ from django.urls import (
     set_script_prefix,
 )
 from django.utils.functional import lazy
-from django.utils.http import http_date
+from django.utils.http import http_date, parse_http_date_safe
 from django.utils.safestring import mark_safe
 from django.utils.translation import get_language, gettext_lazy as _
 
@@ -172,6 +170,13 @@ def permalink(func):
         return app_reverse(*func(*args, **kwargs))
 
     return wraps(func)(inner)
+
+
+def _parse_http_dates(values):
+    """
+    Return the timestamps of valid HTTP dates (which are always in UTC)
+    """
+    return [ts for ts in map(parse_http_date_safe, values) if ts is not None]
 
 
 class ApplicationContent(models.Model):
@@ -415,14 +420,14 @@ class ApplicationContent(models.Model):
             response["Cache-Control"] = "no-cache, must-revalidate"
 
         # Check all Last-Modified headers, choose the latest one
-        lm_list = [parsedate(x) for x in headers.get("Last-Modified", ())]
-        if len(lm_list) > 0:
-            response["Last-Modified"] = http_date(mktime(max(lm_list)))
+        lm_list = _parse_http_dates(headers.get("Last-Modified", ()))
+        if lm_list:
+            response["Last-Modified"] = http_date(max(lm_list))
 
         # Check all Expires headers, choose the earliest one
-        lm_list = [parsedate(x) for x in headers.get("Expires", ())]
-        if len(lm_list) > 0:
-            response["Expires"] = http_date(mktime(min(lm_list)))
+        lm_list = _parse_http_dates(headers.get("Expires", ()))
+        if lm_list:
+            response["Expires"] = http_date(min(lm_list))
 
         # Add all cookies
         cookies = headers.get("X-Feincms-Cookie", None)

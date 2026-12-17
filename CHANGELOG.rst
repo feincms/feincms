@@ -74,6 +74,10 @@ in this version.
 - ``FEINCMS_MEDIAFILE_OVERWRITE`` keeps working after
   ``MediaFile.reconfigure(upload_to=...)``; before, files replaced after such a
   call got a new name when the media file admin had been used before it.
+- ``Last-Modified`` and ``Expires`` headers copied from the responses of
+  application contents are correct when ``TIME_ZONE`` isn't UTC; before, they
+  were off by the time zone's UTC offset. Malformed values are ignored instead
+  of crashing.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~

@@ -17,6 +17,7 @@ from django.core.exceptions import ImproperlyConfigured
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.core.management import call_command
+from django.http import HttpResponse
 from django.test import TestCase, override_settings
 from django.utils.encoding import force_str
 from PIL import Image
@@ -247,3 +248,27 @@ class MedialibraryOrphansTest(TestCase):
                 stdout = io.StringIO()
                 call_command("medialibrary_orphans", stdout=stdout)
                 self.assertEqual(stdout.getvalue(), "medialibrary/dir/orphan.txt\n")
+
+
+class ApplicationContentHeadersTest(TestCase):
+    def test_update_response_headers(self):
+        from feincms.content.application.models import ApplicationContent
+        from feincms.module.page.models import Page
+
+        content = Page.content_type_for(ApplicationContent)()
+        response = HttpResponse()
+        content._update_response_headers(
+            None,
+            response,
+            {
+                "Last-Modified": [
+                    "Thu, 01 Jan 2026 00:00:00 GMT",
+                    "garbage",
+                    "Fri, 02 Jan 2026 00:00:00 GMT",
+                ],
+                "Expires": ["Sat, 03 Jan 2026 00:00:00 GMT", "garbage"],
+            },
+        )
+        # The test settings use TIME_ZONE = "Europe/Zurich"
+        self.assertEqual(response["Last-Modified"], "Fri, 02 Jan 2026 00:00:00 GMT")
+        self.assertEqual(response["Expires"], "Sat, 03 Jan 2026 00:00:00 GMT")
