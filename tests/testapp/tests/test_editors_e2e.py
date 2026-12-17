@@ -31,8 +31,8 @@ if PLAYWRIGHT_AVAILABLE:
     @pytest.fixture
     def admin_page(page, live_server):
         User.objects.create_superuser("admin", "admin@test.com", "testpass123")
-        # The tree editor's drag handles are outside the default 1280px
-        page.set_viewport_size({"width": 1600, "height": 900})
+        # The tree editor's drag handles are in the last column of a wide table
+        page.set_viewport_size({"width": 1920, "height": 1080})
         page.goto(f"{live_server.url}/admin/login/")
         page.fill("#id_username", "admin")
         page.fill("#id_password", "testpass123")
@@ -45,6 +45,10 @@ if PLAYWRIGHT_AVAILABLE:
 
     def drag(page, source, target_x, target_y):
         box = source.bounding_box()
+        viewport = page.viewport_size
+        # The mouse cannot reach elements outside the viewport
+        assert box["x"] + box["width"] <= viewport["width"], (box, viewport)
+        assert box["y"] + box["height"] <= viewport["height"], (box, viewport)
         page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
         page.mouse.down()
         page.mouse.move(target_x, target_y, steps=10)
