@@ -85,6 +85,9 @@ in this version.
   are separated by a dot; before, any character matched (e.g. ``pageXpage:1``).
 - Raised the minimum version of Pillow to 9.1, which added the
   ``Image.Resampling`` enum the thumbnailers use.
+- The ``medialibrary_to_filer`` management command supports custom user models
+  and reports missing content types with an error instead of an
+  ``AssertionError`` when it is loaded.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~
