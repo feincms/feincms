@@ -15,7 +15,30 @@ from django.utils.translation import gettext as _
 from feincms.utils import shorten_string
 
 
-class ParentFieldListFilter(ChoicesFieldListFilter):
+class LookupChoicesMixin:
+    """
+    Offer ``self.lookup_choices`` (pairs of pk and title) as choices
+    """
+
+    def choices(self, changelist):
+        yield {
+            "selected": self.lookup_val is None,
+            "query_string": changelist.get_query_string({}, [self.lookup_kwarg]),
+            "display": _("All"),
+        }
+
+        # A list, since Django 5 supports multiple selections
+        lookup_vals = self.lookup_val
+
+        for pk, title in self.lookup_choices:
+            yield {
+                "selected": lookup_vals is not None and str(pk) in lookup_vals,
+                "query_string": changelist.get_query_string({self.lookup_kwarg: pk}),
+                "display": title,
+            }
+
+
+class ParentFieldListFilter(LookupChoicesMixin, ChoicesFieldListFilter):
     """
     Improved list_filter display for parent Pages by nicely indenting hierarchy
 
@@ -49,28 +72,11 @@ class ParentFieldListFilter(ChoicesFieldListFilter):
             for pk, title, level in parents
         ]
 
-    def choices(self, changelist):
-        yield {
-            "selected": self.lookup_val is None,
-            "query_string": changelist.get_query_string({}, [self.lookup_kwarg]),
-            "display": _("All"),
-        }
-
-        # A list, since Django 5 supports multiple selections
-        lookup_vals = self.lookup_val
-
-        for pk, title in self.lookup_choices:
-            yield {
-                "selected": lookup_vals is not None and str(pk) in lookup_vals,
-                "query_string": changelist.get_query_string({self.lookup_kwarg: pk}),
-                "display": title,
-            }
-
     def title(self):
         return _("Parent")
 
 
-class CategoryFieldListFilter(ChoicesFieldListFilter):
+class CategoryFieldListFilter(LookupChoicesMixin, ChoicesFieldListFilter):
     """
     Customization of ChoicesFilterSpec which sorts in the user-expected format
 
@@ -93,23 +99,6 @@ class CategoryFieldListFilter(ChoicesFieldListFilter):
             ),
             key=itemgetter(1),
         )
-
-    def choices(self, changelist):
-        yield {
-            "selected": self.lookup_val is None,
-            "query_string": changelist.get_query_string({}, [self.lookup_kwarg]),
-            "display": _("All"),
-        }
-
-        # A list, since Django 5 supports multiple selections
-        lookup_vals = self.lookup_val
-
-        for pk, title in self.lookup_choices:
-            yield {
-                "selected": lookup_vals is not None and str(pk) in lookup_vals,
-                "query_string": changelist.get_query_string({self.lookup_kwarg: pk}),
-                "display": title,
-            }
 
     def title(self):
         return _("Category")
