@@ -11,6 +11,8 @@ class RawContent(models.Model):
     snippets too.
     """
 
+    feincms_item_editor_icon = "code"
+
     text = models.TextField(_("content"), blank=True)
 
     class Meta:

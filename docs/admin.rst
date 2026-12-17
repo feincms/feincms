@@ -94,53 +94,36 @@ The item editor
 .. module:: feincms.admin.item_editor
 .. class:: ItemEditor
 
-The tabbed interface below is used to edit content and other properties of the
-edited object. A tab is shown for every region of the template or element,
-depending on whether templates are activated for the object in question [#f1]_.
-
-Here's a screenshot of a content editing pane. The media file content is
-collapsed currently. New items can be added using the control bar at the bottom,
-and all content blocks can be reordered using drag and drop:
-
-.. image:: images/item_editor_content.png
+The item editor is built on django-content-editor_'s ``ContentEditor``. A tab
+is shown for every region of the template or element, depending on whether
+templates are activated for the object in question [#f1]_. Content blocks can
+be added, moved between regions and reordered using drag and drop.
 
 .. [#f1] Templates are required for the page module; blog entries managed through
          the item editor probably won't have a use for them.
+
+.. _django-content-editor: https://django-content-editor.readthedocs.io/
 
 
 Customizing the item editor
 ---------------------------
 
-.. versionadded:: 1.2.0
-
-* The :class:`~feincms.admin.item_editor.ItemEditor` now plays nicely with
-  standard Django ``fieldsets``; the content-editor is rendered as a
-  replacement for a fieldset with the placeholder name matching
-  :const:`~feincms.admin.item_editor.FEINCMS_CONTENT_FIELDSET_NAME`. If no
-  such fieldset is present, one is inserted at the top automatically. If you
-  wish to customise the location of the content-editor, simple include this
-  fieldset at the desired location::
-
-    from feincms.admin.item_editor import ItemEditor, FEINCMS_CONTENT_FIELDSET
-
-    class MyAdmin(ItemEditor):
-        fieldsets = (
-            ('Important things', {'fields': ('title', 'slug', 'etc')}),
-            FEINCMS_CONTENT_FIELDSET,
-            ('Less important things',
-                {
-                    'fields': ('copyright', 'soforth'),
-                    'classes': ('collapse',)
-                }
-            )
-        )
+* The content editor is shown above the content type inlines, after the
+  fieldsets. :const:`~feincms.admin.item_editor.FEINCMS_CONTENT_FIELDSET` is
+  removed from the fieldsets if it is present; it cannot move the content
+  editor anymore.
+* Fieldsets with the ``collapse`` class (for example the options added by
+  extensions) are shown as tabs.
+* django-content-editor's features are available too, for example cloning
+  content from other regions and the ``content-editor:activate`` and
+  ``content-editor:deactivate`` JavaScript events.
 
 
 Customizing the individual content type forms
 ---------------------------------------------
 
-Customizing the individual content type editors is easily possible through four
-settings on the content type model itself:
+Customizing the individual content type editors is easily possible through
+these settings on the content type model itself:
 
 * ``feincms_item_editor_context_processors``:
 
@@ -177,14 +160,17 @@ settings on the content type model itself:
   on the same content types. It is your responsibility to ensure that the handlers
   aren't attached several times if this would be harmful.
 
-  Additionally, several content types do not support being dragged. Rich text
+  Additionally, several content types do not support being dragged or hidden. Rich text
   editors such as TinyMCE react badly to being dragged around - they are still
   visible, but the content disappears and nothing is clickable anymore. Because
   of this you might want to run routines before and after moving content types
   around. This is achieved by adding your JavaScript functions to
   the ``contentblock_move_handlers.poorify`` array for handlers to be executed
   before moving and ``contentblock_move_handlers.richify`` for handlers to be
-  executed after moving. Please note that the item editor executes all handlers
+  executed after moving. They receive the content block wrapped in
+  ``feincms.jQuery`` and run on django-content-editor's
+  ``content-editor:deactivate`` and ``content-editor:activate`` events.
+  Please note that the item editor executes all handlers
   on every drag and drop, it is your responsibility to ensure that code is
   only executed if it has to.
 
@@ -195,13 +181,15 @@ settings on the content type model itself:
 
   .. versionadded:: 1.4.0
 
-  This can be used to override the ``InlineModelAdmin`` class used for the
-  content type. The custom inline should inherit from ``FeinCMSInline``
-  or be configured the same way.
+  This can be used to override the inline class used for the content type.
+  The custom inline has to inherit from ``FeinCMSInline``, which is a
+  django-content-editor ``ContentEditorInline``. The ``region`` and
+  ``ordering`` fields are added automatically.
 
-  If you override ``fieldsets`` or ``fields`` you **must** include ``region`` and
-  ``ordering`` even though they aren't shown in the administration
-  interface.
+* ``feincms_item_editor_icon``:
+
+  The name of a `Material Icon <https://fonts.google.com/icons>`_ shown on the
+  button which adds the content type, e.g. ``"notes"``.
 
 
 Putting it all together

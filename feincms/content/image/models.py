@@ -40,6 +40,8 @@ class ImageContent(models.Model):
         ``thumbnail``. Everything else (such as ``noop``) is ignored.
     """
 
+    feincms_item_editor_icon = "image"
+
     image = models.ImageField(
         _("image"),
         max_length=255,

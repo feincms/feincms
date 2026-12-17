@@ -38,6 +38,8 @@ class MediaFileContent(ContentWithMediaFile):
     The context contains ``content`` and ``request`` (if available).
     """
 
+    feincms_item_editor_icon = "perm_media"
+
     feincms_item_editor_inline = MediaFileContentInline
 
     class Meta:
