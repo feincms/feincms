@@ -68,6 +68,9 @@ in this version.
 - ``Page.objects.best_match_for_path()`` (and therefore the frontend with
   ``best_match=True``) continues with shorter paths when the longest match is
   below an inactive page; before, it gave up and the request ended in a 404.
+- Contents nested too deeply render as an empty string; before,
+  ``feincms_render_region`` crashed with a ``TypeError`` and
+  ``feincms_render_content`` rendered ``None``.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~

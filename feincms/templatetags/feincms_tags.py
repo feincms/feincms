@@ -25,7 +25,7 @@ def _render_content(content, **kwargs):
             logging.getLogger("feincms").error(
                 f"Refusing to render {content!r}, render level is already {level}"
             )
-            return
+            return ""
         request.feincms_render_level = level + 1
 
     r = content.render(**kwargs)

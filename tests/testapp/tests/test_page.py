@@ -324,6 +324,24 @@ class PagesTestCase(TestCase):
 
         self.assertEqual(Page.objects.best_match_for_path("/a/b/c/"), root)
 
+    def test_render_level_guard(self):
+        self.create_default_page_set()
+        page = Page.objects.get(pk=1)
+        page.rawcontent_set.create(region="main", ordering=0, text="Hello")
+        request = Empty()
+        request.feincms_render_level = 11
+
+        context = template.Context({"feincms_page": page, "request": request})
+        with self.assertLogs("feincms", "ERROR"):
+            self.assertEqual(
+                template.Template(
+                    "{% load feincms_tags %}"
+                    "{% feincms_render_region feincms_page 'main' request %}"
+                    "{% feincms_render_content feincms_page.content.main.0 request %}"
+                ).render(context),
+                "",
+            )
+
     def test_render_to_response_best_match(self):
         from feincms.shortcuts import render_to_response_best_match
 
