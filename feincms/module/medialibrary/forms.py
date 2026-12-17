@@ -21,9 +21,14 @@ class MediaCategoryAdminForm(forms.ModelForm):
         fields = "__all__"
 
     def clean_parent(self):
+        # Categories have two levels: only root categories can be chosen as
+        # parents (limit_choices_to), and categories with subcategories have
+        # to stay at the root.
         data = self.cleaned_data["parent"]
-        if data is not None and self.instance in data.path_list():
-            raise forms.ValidationError(_("This would create a loop in the hierarchy"))
+        if data is not None and self.instance.pk and self.instance.children.exists():
+            raise forms.ValidationError(
+                _("Categories with subcategories cannot have a parent.")
+            )
 
         return data
 

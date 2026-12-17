@@ -129,6 +129,9 @@ in this version.
 - ``VideoContent`` embeds YouTube videos with an ``<iframe>`` instead of Flash.
   The sf.tv portal has been removed (sf.tv doesn't exist anymore, and the
   template always showed the same video); those links are rendered as links.
+- Media library categories with subcategories can't get a parent in the
+  admin anymore, which created a third level. Categories have two levels:
+  only root categories can be parents.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~

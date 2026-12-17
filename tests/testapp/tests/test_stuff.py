@@ -395,3 +395,28 @@ class VideoContentTest(TestCase):
             render("http://www.sf.tv/videoplayer/abc").strip(),
             '<a href="http://www.sf.tv/videoplayer/abc">http://www.sf.tv/videoplayer/abc</a>',
         )
+
+
+class MediaCategoryFormTest(TestCase):
+    def test_two_levels(self):
+        from feincms.module.medialibrary.forms import MediaCategoryAdminForm
+        from feincms.module.medialibrary.models import Category
+
+        a = Category.objects.create(title="A", slug="a")
+        b = Category.objects.create(title="B", slug="b", parent=a)
+        c = Category.objects.create(title="C", slug="c")
+
+        def form(instance, parent):
+            return MediaCategoryAdminForm(
+                {"title": instance.title, "slug": instance.slug, "parent": parent.pk},
+                instance=instance,
+            )
+
+        self.assertTrue(form(c, a).is_valid())
+        # A has a subcategory
+        self.assertEqual(
+            form(a, c).errors["parent"],
+            ["Categories with subcategories cannot have a parent."],
+        )
+        # B isn't a root category
+        self.assertIn("parent", form(c, b).errors)
