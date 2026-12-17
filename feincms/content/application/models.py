@@ -43,7 +43,7 @@ __all__ = (
 class UnpackTemplateResponse(TemplateResponse):
     """
     Completely the same as marking applicationcontent-contained views with
-    the ``feincms.views.decorators.unpack`` decorator.
+    the ``feincms.content.application.models.unpack`` decorator.
     """
 
     _feincms_unpack = True

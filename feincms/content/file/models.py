@@ -14,7 +14,7 @@ from feincms.utils.tuple import AutoRenderTuple
 
 class FileContent(models.Model):
     # You should probably use
-    # `feincms.content.medialibrary.models.MediaFileContent` instead.
+    # `feincms.module.medialibrary.contents.MediaFileContent` instead.
 
     title = models.CharField(max_length=200)
     file = models.FileField(

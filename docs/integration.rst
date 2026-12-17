@@ -193,7 +193,7 @@ are returned directly to the client under the following circumstances:
 * The resource was requested by ``XmlHttpRequest`` (that is, ``request.is_ajax``
   returns ``True``)
 * The response was explicitly marked as ``standalone`` by the
-  :func:`feincms.views.decorators.standalone` view decorator
+  :func:`feincms.content.application.models.standalone` view decorator
   (made easier by mixing-in :class:`feincms.module.mixins.StandaloneView`)
 * The mimetype of the response was not ``text/plain`` or ``text/html``
 

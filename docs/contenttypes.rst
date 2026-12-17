@@ -535,7 +535,7 @@ do is adding a classmethod named :func:`initialize_type` to your content type, a
 pass additional keyword arguments to :func:`create_content_type`.
 
 If you want to see an example of these two uses, have a look at the
-:class:`~feincms.content.medialibrary.models.MediaFileContent`.
+:class:`~feincms.module.medialibrary.contents.MediaFileContent`.
 
 It is generally recommended to use this hook to configure content types
 compared to putting the configuration into the site-wide settings file. This

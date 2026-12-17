@@ -10,6 +10,11 @@ Thanks to Martin J. Laubach for the code review which found the problems fixed
 in this version.
 
 - Dropped support for Django 4.2. Django 5.2 or better is required now.
+- Removed the modules which only raised a ``DeprecationWarning`` pointing to
+  the new import path: ``feincms.module.extensions.*`` (use
+  ``feincms.extensions.*``), ``feincms.content.medialibrary.models`` (use
+  ``feincms.module.medialibrary.contents``) and ``feincms.views.decorators``
+  (use ``feincms.content.application.models``).
 - **Security:** Overwriting existing media files with the media library's ZIP
   import also requires the permissions to change and delete media files; before,
   the permission to add media files was enough.
