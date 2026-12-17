@@ -311,6 +311,22 @@ class PagesTestCase(TestCase):
         )
         self.assertContains(move(position="up", cut_item="1", pasted_on="3"), "FAIL")
 
+    def test_render_to_response_best_match(self):
+        from feincms.shortcuts import render_to_response_best_match
+
+        self.create_default_page_set()
+        Page.objects.update(active=True)
+        request = Empty()
+        request.path_info = "/test-page/test-child-page/something/"
+
+        with mock.patch("feincms.shortcuts.render") as render:
+            render_to_response_best_match(request, "fragment.html", {"a": 1})
+        render.assert_called_once_with(
+            request,
+            "fragment.html",
+            {"a": 1, "feincms_page": Page.objects.get(slug="test-child-page")},
+        )
+
     def test_07_tree_editor_toggle_boolean(self):
         self.create_default_page_set()
 

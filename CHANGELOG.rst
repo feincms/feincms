@@ -15,6 +15,8 @@ in this version.
 - **Security:** Moving a node in the tree editor also requires the permission
   to change its new parent; before, only the moved node was checked. Unknown
   or malformed node ids return a 400 response instead of a server error.
+- ``feincms.shortcuts.render_to_response_best_match`` works again; it called a
+  manager method removed in FeinCMS 1.4.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~
