@@ -22,7 +22,7 @@ from PIL import Image
 import feincms
 from feincms.extensions.datepublisher import granular_now
 from feincms.models import Region, Template
-from feincms.templatetags.feincms_thumbnail import Thumbnailer
+from feincms.templatetags.feincms_thumbnail import CropscaleThumbnailer, Thumbnailer
 from feincms.utils import get_object, get_singleton, get_singleton_url, shorten_string
 from feincms.utils.tuple import AutoRenderTuple
 
@@ -215,3 +215,14 @@ class ThumbnailTest(TestCase):
         os.utime(default_storage.path(name), (later, later))
         self.assertEqual(str(Thumbnailer(name, "50x50")), url)
         self.assertEqual(self.image_size(miniature), (50, 25))
+
+    def test_cropscale_rgba_as_jpeg(self):
+        # TIFF isn't supported by browsers, the thumbnail is a JPEG
+        name = self.save_image("image.tiff", (100, 50), mode="RGBA", format="TIFF")
+        url = str(CropscaleThumbnailer(name, "40x40"))
+        self.assertIn("_cropscale_40x40", url)
+        miniature = url.removeprefix(settings.MEDIA_URL)
+        with default_storage.open(miniature) as f, Image.open(f) as image:
+            self.assertEqual(
+                (image.format, image.mode, image.size), ("JPEG", "RGB", (40, 40))
+            )

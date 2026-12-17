@@ -106,6 +106,17 @@ class Thumbnailer:
             cache.set(cache_key, url, timeout=settings.FEINCMS_THUMBNAIL_CACHE_TIMEOUT)
         return url
 
+    def convert_mode(self, image, format):
+        """
+        Convert the image to a mode which can be saved in ``format``
+        """
+        if format in self.TRANSPARENCY_SUPPORTING_FORMATS:
+            if image.mode not in ("RGBA", "RGB", "L"):
+                return image.convert("RGBA")
+        elif image.mode not in ("RGB", "L"):
+            return image.convert("RGB")
+        return image
+
     def generate(self, storage, original, size, miniature):
         with storage.open(original) as original_handle:
             with BytesIO(original_handle.read()) as original_bytes:
@@ -122,16 +133,7 @@ class Thumbnailer:
                     format not in self.BROWSER_SUPPORTED_FORMATS
                 ):  # browser supported image formats
                     format = "jpeg"
-                if (
-                    format in self.TRANSPARENCY_SUPPORTING_FORMATS
-                    and image.mode not in ("RGBA", "RGB", "L")
-                ):
-                    image = image.convert("RGBA")
-                elif (
-                    format not in self.TRANSPARENCY_SUPPORTING_FORMATS
-                    and image.mode not in ("RGB", "L")
-                ):
-                    image = image.convert("RGB")
+                image = self.convert_mode(image, format)
                 image.save(buf, format, quality=90)
                 raw_data = buf.getvalue()
                 buf.close()
@@ -189,11 +191,7 @@ class CropscaleThumbnailer(Thumbnailer):
                 buf = BytesIO()
                 if format not in self.BROWSER_SUPPORTED_FORMATS:
                     format = "jpeg"
-                if image.mode not in ("RGBA", "RGB", "L"):
-                    if format in self.TRANSPARENCY_SUPPORTING_FORMATS:
-                        image = image.convert("RGBA")
-                    else:
-                        image = image.convert("RGB")
+                image = self.convert_mode(image, format)
                 image.save(buf, format, quality=90)
                 raw_data = buf.getvalue()
                 buf.close()

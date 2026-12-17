@@ -39,6 +39,8 @@ in this version.
 - The ``thumbnail`` and ``cropscale`` filters regenerate thumbnails when the
   original image is newer; they called a storage method removed in Django 2.0,
   so thumbnails were never updated.
+- The ``cropscale`` filter converts images with transparency to RGB when the
+  thumbnail is a JPEG; before, it failed and returned the original image.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~
