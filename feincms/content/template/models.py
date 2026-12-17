@@ -18,6 +18,8 @@ class TemplateContent(models.Model):
         ])
     """
 
+    feincms_item_editor_icon = "description"
+
     class Meta:
         abstract = True
         verbose_name = _("template content")

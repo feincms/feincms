@@ -10,6 +10,33 @@ Thanks to Martin J. Laubach for the code review which found the problems fixed
 in this version.
 
 - Dropped support for Django 4.2. Django 5.2 or better is required now.
+- **Backwards incompatible:** The ``ItemEditor`` is now built on
+  django-content-editor's ``ContentEditor``. Add ``"content_editor"`` to
+  ``INSTALLED_APPS``. Content blocks are reordered with CSS instead of moving
+  their forms around, which fixes the crashes when adding, moving and
+  deleting content blocks before saving. Changes:
+
+  - ``FeinCMSInline`` is a ``ContentEditorInline`` now. Custom inlines have
+    to inherit from it, and custom inline templates need the markup of
+    Django's stacked inlines.
+  - Content types can set ``feincms_item_editor_icon`` (a Material Icons
+    name); the built-in content types have icons.
+  - The ``contentblock_init_handlers`` and ``contentblock_move_handlers``
+    hooks still work (the rich text init templates use them). Other
+    JavaScript globals of the old item editor (``REGION_MAP``,
+    ``CONTENT_NAMES``, ``template_regions``, ``CONTENT_TYPE_BUTTONS``,
+    ``ItemEditor``, ...) and the ``extra-init-js`` block are gone, as are
+    the ``_regions_js.html``, ``_messages_js.html``,
+    ``_content_type_buttons.html``, ``content_editor.html`` and
+    ``content_type_selection_widget.html`` templates.
+  - ``FEINCMS_CONTENT_FIELDSET`` doesn't position the content editor
+    anymore; it's always shown after the fieldsets. Fieldsets with the
+    ``collapse`` class are shown as tabs, as before.
+  - The ``optgroup`` argument of ``create_content_type`` is ignored.
+  - Changing the template still saves the object and moves content from
+    regions the new template doesn't have to its first region.
+  - jQuery UI isn't bundled anymore. ``feincms.jQuery`` is still loaded
+    in the item editor.
 - **Backwards incompatible:** The ``TreeEditor`` is now built on
   django-mptt's ``DraggableMPTTAdmin`` (it requires django-mptt 0.23 or
   better). The drag and drop, collapsing and keyboard navigation code

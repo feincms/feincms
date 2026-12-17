@@ -19,6 +19,8 @@ class RichTextContent(models.Model):
     ``cleanse=True`` when calling ``create_content_type``.
     """
 
+    feincms_item_editor_icon = "notes"
+
     feincms_item_editor_context_processors = (
         lambda x: settings.FEINCMS_RICHTEXT_INIT_CONTEXT,
     )

@@ -6,17 +6,21 @@ import copy
 import logging
 import warnings
 
+from content_editor.admin import ContentEditor, ContentEditorInline
 from django import forms
-from django.contrib.admin.options import InlineModelAdmin
 from django.contrib.admin.utils import unquote
 from django.contrib.auth import get_permission_codename
 from django.http import Http404
+from django.utils.translation import gettext
 
 from feincms.extensions import ExtensionModelAdmin
 from feincms.signals import itemeditor_post_save_related
 
 
 # ------------------------------------------------------------------------
+# The content editor is shown before the content type inlines; this
+# placeholder fieldset is removed from the fieldsets. It is kept so that
+# fieldsets which still list it work.
 FEINCMS_CONTENT_FIELDSET_NAME = "FEINCMS_CONTENT"
 FEINCMS_CONTENT_FIELDSET = (FEINCMS_CONTENT_FIELDSET_NAME, {"fields": ()})
 
@@ -35,23 +39,22 @@ class ItemEditorForm(forms.ModelForm):
 
 
 # ------------------------------------------------------------------------
-class FeinCMSInline(InlineModelAdmin):
+class FeinCMSInline(ContentEditorInline):
     """
-    Custom ``InlineModelAdmin`` subclass used for content types.
+    django-content-editor's ``ContentEditorInline`` used for content types.
     """
 
     form = ItemEditorForm
-    extra = 0
-    fk_name = "parent"
     template = "admin/feincms/content_inline.html"
 
 
 # ------------------------------------------------------------------------
-class ItemEditor(ExtensionModelAdmin):
+class ItemEditor(ExtensionModelAdmin, ContentEditor):
     """
     The ``ItemEditor`` is a drop-in replacement for ``ModelAdmin`` with the
     speciality of knowing how to work with :class:`feincms.models.Base`
-    subclasses and associated content types.
+    subclasses and associated content types. It uses django-content-editor's
+    ``ContentEditor`` for editing the content.
 
     It does not have any public API except from everything inherited from'
     the standard ``ModelAdmin`` class.
@@ -108,6 +111,14 @@ class ItemEditor(ExtensionModelAdmin):
                     content_type, "feincms_item_editor_form", inline.form
                 )
 
+            attrs["regions"] = {
+                region.key
+                for region in model._feincms_all_regions
+                if content_type in region._content_types
+            }
+            if icon := getattr(content_type, "feincms_item_editor_icon", None):
+                attrs["icon"] = icon
+
             name = f"{content_type.__name__}FeinCMSInline"
             # TODO: We generate a new class every time. Is that really wanted?
             inline_class = type(name, (inline,), attrs)
@@ -132,7 +143,24 @@ class ItemEditor(ExtensionModelAdmin):
             "available_templates": getattr(self.model, "_feincms_templates", ()),
             "has_parent_attribute": hasattr(self.model, "parent"),
             "content_types": self.get_content_type_map(request),
-            "FEINCMS_CONTENT_FIELDSET_NAME": FEINCMS_CONTENT_FIELDSET_NAME,
+            "feincms_item_editor": {
+                "templateRegions": {
+                    key: [region.key for region in template.regions]
+                    for key, template in getattr(
+                        self.model, "_feincms_templates", {}
+                    ).items()
+                },
+                "messages": {
+                    "changeTemplate": gettext(
+                        "Really change template? All changes are saved."
+                    ),
+                    "changeTemplateWithMove": gettext(
+                        "Really change template? All changes are saved and"
+                        " content from %(source_regions)s is moved to"
+                        " %(target_region)s."
+                    ),
+                },
+            },
         }
 
         for processor in self.model.feincms_item_editor_context_processors:
@@ -169,12 +197,12 @@ class ItemEditor(ExtensionModelAdmin):
     def render_change_form(self, request, context, **kwargs):
         if kwargs.get("add"):
             if request.method == "GET" and "adminform" in context:
-                if "template_key" in context["adminform"].form.initial:
-                    context["original"].template_key = context[
-                        "adminform"
-                    ].form.initial["template_key"]
                 # ensure that initially-selected template in form is also
                 # used to render the initial regions in the item editor
+                form = context["adminform"].form
+                if "template_key" in form.initial:
+                    form.instance.template_key = form.initial["template_key"]
+                    context["original"].template_key = form.initial["template_key"]
         return super().render_change_form(request, context, **kwargs)
 
     def change_view(self, request, object_id, **kwargs):
@@ -210,16 +238,20 @@ class ItemEditor(ExtensionModelAdmin):
 
     def get_fieldsets(self, request, obj=None):
         """
-        Insert FEINCMS_CONTENT_FIELDSET it not present.
-        Is it reasonable to assume this should always be included?
+        Remove the FEINCMS_CONTENT_FIELDSET placeholder, the content editor
+        is shown before the content type inlines.
         """
-
-        fieldsets = copy.deepcopy(super().get_fieldsets(request, obj))
-        names = [f[0] for f in fieldsets]
-
-        if FEINCMS_CONTENT_FIELDSET_NAME not in names:
-            fieldsets.append(FEINCMS_CONTENT_FIELDSET)
-
+        fieldsets = [
+            fieldset
+            for fieldset in copy.deepcopy(super().get_fieldsets(request, obj))
+            if fieldset[0] != FEINCMS_CONTENT_FIELDSET_NAME
+        ]
+        # Collapsed fieldsets (e.g. extension options) are shown as tabs
+        for _name, options in fieldsets:
+            options["classes"] = [
+                "tabbed" if cls == "collapse" else cls
+                for cls in options.get("classes", ())
+            ]
         return fieldsets
 
     # These next are only used if later we use a subclass of this class

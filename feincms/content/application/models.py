@@ -183,6 +183,8 @@ class ApplicationContent(models.Model):
     #: parameters is used to serialize instance-specific data which will be
     # provided to the view code. This allows customization (e.g. "Embed
     # MyBlogApp for blog <slug>")
+    feincms_item_editor_icon = "extension"
+
     parameters = JSONField(null=True, editable=False)
 
     ALL_APPS_CONFIG = OrderedDict()

@@ -70,7 +70,7 @@ if PLAYWRIGHT_AVAILABLE:
 
         # The item editor and the filter_horizontal widget have to be active,
         # otherwise this test doesn't test anything.
-        assert page.evaluate("typeof template_regions") == "object"
+        assert page.locator("#feincms-item-editor-context").count() == 1
         assert page.locator(".selector-chosen select option").count() == 2
 
         page.on("dialog", lambda dialog: dialog.accept())

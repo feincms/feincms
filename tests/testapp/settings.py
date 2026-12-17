@@ -15,6 +15,7 @@ INSTALLED_APPS = [
     "django.contrib.sitemaps",
     "django.contrib.sites",
     "django.contrib.staticfiles",
+    "content_editor",
     "feincms",
     "feincms.module.medialibrary",
     "feincms.module.page",

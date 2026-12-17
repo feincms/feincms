@@ -321,6 +321,11 @@ def create_base_model(inherit_from=models.Model):
 
         _cached_django_content_type = None
 
+        @property
+        def regions(self):
+            """The regions of the current template, for django-content-editor"""
+            return self.template.regions
+
         @classmethod
         def register_regions(cls, *regions):
             """

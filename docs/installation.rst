@@ -55,6 +55,7 @@ Configuration
 There isn't much left to do apart from adding a few entries to
 ``INSTALLED_APPS``. Most commonly you'll want to add::
 
+    content_editor,
     feincms,
     mptt,
     feincms.module.page,
