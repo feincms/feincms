@@ -208,11 +208,20 @@ class MediaFileAdmin(ExtensionModelAdmin):
     @csrf_protect
     @permission_required("medialibrary.add_mediafile")
     def bulk_upload(request):
-        if request.method == "POST" and "data" in request.FILES:
+        # The form's checkbox has no value, so browsers send "on"
+        overwrite = request.POST.get("overwrite") == "on"
+        if overwrite and not request.user.has_perms(
+            ["medialibrary.change_mediafile", "medialibrary.delete_mediafile"]
+        ):
+            messages.error(
+                request,
+                _("You do not have permission to overwrite existing media files."),
+            )
+        elif request.method == "POST" and "data" in request.FILES:
             try:
                 count = import_zipfile(
                     request.POST.get("category"),
-                    request.POST.get("overwrite", False),
+                    overwrite,
                     request.FILES["data"],
                 )
                 messages.info(request, _("%d files imported") % count)

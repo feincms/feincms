@@ -6,6 +6,13 @@ Change log
 Next version
 ~~~~~~~~~~~~
 
+Thanks to Martin J. Laubach for the code review which found the problems fixed
+in this version.
+
+- **Security:** Overwriting existing media files with the media library's ZIP
+  import also requires the permissions to change and delete media files; before,
+  the permission to add media files was enough.
+
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~
 

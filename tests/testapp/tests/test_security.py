@@ -396,3 +396,58 @@ class MediaLibraryActionPermissionsTest(TestCase):
             },
         )
         self.assertFalse(self.mediafile.categories.exists())
+
+
+class MediaLibraryBulkUploadPermissionsTest(TestCase):
+    def setUp(self):
+        self.media_root = tempfile.mkdtemp()
+        media_root = override_settings(MEDIA_ROOT=self.media_root)
+        media_root.enable()
+        self.addCleanup(media_root.disable)
+        self.addCleanup(shutil.rmtree, self.media_root)
+
+        self.user = User.objects.create_user("uploader", is_staff=True)
+        self.user.user_permissions.add(
+            Permission.objects.get(
+                content_type__app_label="medialibrary", codename="add_mediafile"
+            )
+        )
+        self.client.force_login(self.user)
+
+    def zipfile_with(self, content):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("dir/a.txt", content)
+        buf.seek(0)
+        buf.name = "upload.zip"
+        return buf
+
+    def upload(self, content, **data):
+        buf = self.zipfile_with(content)
+        return self.client.post(
+            "/admin/medialibrary/mediafile/mediafile-bulk-upload/",
+            {"data": buf, **data},
+        )
+
+    def test_overwrite_requires_change_and_delete_permissions(self):
+        import_zipfile(None, True, self.zipfile_with("original"))
+        mediafile = MediaFile.objects.get()
+
+        self.upload("replaced", overwrite="on")
+        self.assertEqual(MediaFile.objects.get(), mediafile)
+        with mediafile.file.open("rb") as f:
+            self.assertEqual(f.read(), b"original")
+
+        # Importing without overwriting still works
+        self.upload("new")
+        self.assertEqual(MediaFile.objects.count(), 2)
+
+        self.user.user_permissions.add(
+            *Permission.objects.filter(
+                content_type__app_label="medialibrary",
+                codename__in=["change_mediafile", "delete_mediafile"],
+            )
+        )
+        self.upload("replaced", overwrite="on")
+        with MediaFile.objects.get(file="dir/a.txt").file.open("rb") as f:
+            self.assertEqual(f.read(), b"replaced")
