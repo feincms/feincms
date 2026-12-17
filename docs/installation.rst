@@ -34,7 +34,8 @@ You can read more about feincms3 on https://feincms3.readthedocs.io/en/latest/
 If you are looking to implement a blog, check out elephantblog_.
 
 You will also need a Javascript WYSIWYG editor of your choice (Not included).
-TinyMCE_ and CKEditor_ work out of the box and are recommended.
+TinyMCE_ and CKEditor_ 4 work out of the box. CKEditor 4 is end of life
+(the last open source release is 4.22.1).
 
 
 .. _Django: http://www.djangoproject.com/
@@ -45,7 +46,7 @@ TinyMCE_ and CKEditor_ work out of the box and are recommended.
 .. _Pillow: https://pypi.python.org/pypi/Pillow/
 .. _elephantblog: http://github.com/feincms/feincms-elephantblog
 .. _TinyMCE: http://www.tinymce.com/
-.. _CKEditor: http://ckeditor.com/
+.. _CKEditor: https://ckeditor.com/ckeditor-4/
 
 
 Configuration

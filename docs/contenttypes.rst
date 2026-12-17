@@ -439,16 +439,19 @@ Additional arguments for :func:`~feincms.models.Base.create_content_type`:
   `feincms-cleanse <https://pypi.python.org/pypi/feincms-cleanse>`_.
 
 
-CKEditor
-~~~~~~~~
+CKEditor 4
+~~~~~~~~~~
 
-Add the following settings to activate `CKEditor <http://ckeditor.com/>`_::
+Add the following settings to activate `CKEditor 4 <https://ckeditor.com/ckeditor-4/>`_::
 
     FEINCMS_RICHTEXT_INIT_TEMPLATE = 'admin/content/richtext/init_ckeditor.html'
     FEINCMS_RICHTEXT_INIT_CONTEXT = {
-        # See http://cdn.ckeditor.com/ for the latest version:
-        'CKEDITOR_JS_URL': '//cdn.ckeditor.com/4.4.2/standard/ckeditor.js',
+        'CKEDITOR_JS_URL': 'https://cdn.ckeditor.com/4.22.1/standard/ckeditor.js',
     }
+
+CKEditor 4 is end of life; 4.22.1 is the last open source release. Later
+versions need a commercial license. The bundled template only works with
+CKEditor 4, not with CKEditor 5.
 
 
 Other rich text libraries

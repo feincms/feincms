@@ -345,8 +345,8 @@ You can even set your own CSS and linklist files like so::
 		'TINYMCE_LINK_LIST_URL': None  # add your linklist.js path here
 	}
 
-FeinCMS is set up to use TinyMCE_ 4 but you can use CKEditor_ instead if you prefer
-that one. Change the following settings::
+FeinCMS is set up to use TinyMCE_ 4 but you can use CKEditor_ 4 instead if you prefer
+that one (it is end of life, see :ref:`contenttypes`). Change the following settings::
 
 	FEINCMS_RICHTEXT_INIT_TEMPLATE = 'admin/content/richtext/init_ckeditor.html'
 	FEINCMS_RICHTEXT_INIT_CONTEXT = {
@@ -360,7 +360,7 @@ Alternatively, you can also use TinyMCE_ 7 by changing the following setting
     FEINCMS_RICHTEXT_INIT_TEMPLATE = 'admin/content/richtext/init_tinymce7.html'
 
 .. _TinyMCE: http://www.tinymce.com/
-.. _CKEditor: http://ckeditor.com/
+.. _CKEditor: https://ckeditor.com/ckeditor-4/
 
 
 ETag handling
