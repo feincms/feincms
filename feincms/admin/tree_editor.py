@@ -9,6 +9,7 @@ from functools import reduce
 from django.contrib.admin.actions import delete_selected
 from django.contrib.admin.views import main
 from django.contrib.auth import get_permission_codename
+from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.http import (
     HttpResponse,
@@ -487,35 +488,44 @@ class TreeEditor(ExtensionModelAdmin):
         else:
             tree_manager = self.model._tree_manager
 
-        queryset = self.get_queryset(request)
-        cut_item = queryset.get(pk=request.POST.get("cut_item"))
-        pasted_on = queryset.get(pk=request.POST.get("pasted_on"))
         position = request.POST.get("position")
+        if position not in ("last-child", "left", "right"):
+            self.message_user(request, _("Did not understand moving instruction."))
+            return HttpResponse("FAIL")
 
-        if not self.has_change_permission(request, cut_item):
+        queryset = self.get_queryset(request)
+        try:
+            cut_item = queryset.filter(pk=request.POST.get("cut_item")).first()
+            pasted_on = queryset.filter(pk=request.POST.get("pasted_on")).first()
+        except (TypeError, ValueError, ValidationError):
+            cut_item = pasted_on = None
+        if cut_item is None or pasted_on is None:
+            return HttpResponseBadRequest("Malformed request")
+
+        new_parent = pasted_on if position == "last-child" else pasted_on.parent
+        if not self.has_change_permission(request, cut_item) or (
+            new_parent is not None
+            and not self.has_change_permission(request, new_parent)
+        ):
             self.message_user(request, _("No permission"))
             return HttpResponse("FAIL")
 
-        if position in ("last-child", "left", "right"):
-            try:
-                tree_manager.move_node(cut_item, pasted_on, position)
-            except InvalidMove as e:
-                self.message_user(request, f"{e}")
-                return HttpResponse("FAIL")
+        try:
+            tree_manager.move_node(cut_item, pasted_on, position)
+        except InvalidMove as e:
+            self.message_user(request, f"{e}")
+            return HttpResponse("FAIL")
 
-            # Ensure that model save methods have been run (required to
-            # update Page._cached_url values, might also be helpful for other
-            # models inheriting MPTTModel)
-            for item in queryset.filter(id__in=(cut_item.pk, pasted_on.pk)):
-                item.save()
+        # Ensure that model save methods have been run (required to update
+        # Page._cached_url values, might also be helpful for other models
+        # inheriting MPTTModel)
+        for item in queryset.filter(id__in=(cut_item.pk, pasted_on.pk)):
+            item.save()
 
-            self.message_user(
-                request, gettext("%s has been moved to a new position.") % cut_item
-            )
-            return HttpResponse("OK")
-
-        self.message_user(request, _("Did not understand moving instruction."))
-        return HttpResponse("FAIL")
+        self.message_user(
+            request, gettext("%s has been moved to a new position.") % cut_item
+        )
+        return HttpResponse("OK")
 
     def _actions_column(self, instance):
         if self.changeable(instance):

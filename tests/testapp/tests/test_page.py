@@ -4,6 +4,7 @@
 
 import os
 from datetime import datetime, timedelta
+from unittest import mock
 
 from django import forms, template
 from django.conf import settings
@@ -263,6 +264,52 @@ class PagesTestCase(TestCase):
             Page.objects.get(pk=3).get_absolute_url(),
             "/page5/test-page/test-child-page/page3/",
         )
+
+    def test_06_tree_editor_move_permissions(self):
+        self.create_default_page_set()
+        page3 = Page.objects.create(title="page3", slug="page3", parent=None)
+        Page.objects.create(title="page4", slug="page4", parent=page3)
+        self.login()
+
+        def move(**data):
+            return self.client.post(
+                "/admin/page/page/",
+                {"__cmd": "move_node", **data},
+                headers={"x-requested-with": "XMLHttpRequest"},
+            )
+
+        from feincms.module.page.modeladmins import PageAdmin
+
+        has_change_permission = PageAdmin.has_change_permission
+
+        def deny_page3(self, request, obj=None):
+            if obj is not None and obj.pk == page3.pk:
+                return False
+            return has_change_permission(self, request, obj)
+
+        with mock.patch.object(PageAdmin, "has_change_permission", deny_page3):
+            response = move(position="last-child", cut_item="1", pasted_on="3")
+            self.assertContains(response, "FAIL")
+            self.assertIsNone(Page.objects.get(pk=1).parent)
+
+            # Moving next to page3 doesn't need the permission to change it,
+            # moving next to its child does
+            response = move(position="right", cut_item="2", pasted_on="3")
+            self.assertContains(response, "OK")
+            self.assertIsNone(Page.objects.get(pk=2).parent)
+            response = move(position="left", cut_item="2", pasted_on="4")
+            self.assertContains(response, "FAIL")
+            self.assertIsNone(Page.objects.get(pk=2).parent)
+
+        self.assertEqual(
+            move(position="last-child", cut_item="1", pasted_on="42").status_code,
+            400,
+        )
+        self.assertEqual(
+            move(position="last-child", cut_item="abc", pasted_on="1").status_code,
+            400,
+        )
+        self.assertContains(move(position="up", cut_item="1", pasted_on="3"), "FAIL")
 
     def test_07_tree_editor_toggle_boolean(self):
         self.create_default_page_set()

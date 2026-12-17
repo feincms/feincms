@@ -12,6 +12,9 @@ in this version.
 - **Security:** Overwriting existing media files with the media library's ZIP
   import also requires the permissions to change and delete media files; before,
   the permission to add media files was enough.
+- **Security:** Moving a node in the tree editor also requires the permission
+  to change its new parent; before, only the moved node was checked. Unknown
+  or malformed node ids return a 400 response instead of a server error.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~
