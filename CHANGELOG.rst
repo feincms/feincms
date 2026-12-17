@@ -126,7 +126,9 @@ in this version.
   form has a honeypot field (``website``), hidden by the default template:
   submissions which fill it in aren't sent. Custom ``form.html`` templates
   should hide the field too.
-- ``VideoContent`` embeds YouTube videos with an ``<iframe>`` instead of Flash.
+- ``VideoContent`` embeds YouTube videos with an ``<iframe>`` instead of Flash
+  (with ``referrerpolicy="strict-origin-when-cross-origin"``, without a
+  referrer YouTube refuses to play the video).
   The sf.tv portal has been removed (sf.tv doesn't exist anymore, and the
   template always showed the same video); those links are rendered as links.
 - Media library categories with subcategories can't get a parent in the

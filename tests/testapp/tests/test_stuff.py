@@ -382,10 +382,12 @@ class VideoContentTest(TestCase):
         def render(url):
             return str(content_type(video=url).render())
 
+        youtube = render("https://www.youtube.com/watch?v=zmj1rpzDRZ0")
         self.assertIn(
-            '<iframe src="https://www.youtube.com/embed/zmj1rpzDRZ0"',
-            render("https://www.youtube.com/watch?v=zmj1rpzDRZ0"),
+            '<iframe src="https://www.youtube.com/embed/zmj1rpzDRZ0"', youtube
         )
+        # YouTube refuses to play embeds without a referrer
+        self.assertIn('referrerpolicy="strict-origin-when-cross-origin"', youtube)
         self.assertIn(
             '<iframe src="//player.vimeo.com/video/123"',
             render("https://vimeo.com/123"),
