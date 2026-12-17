@@ -134,6 +134,10 @@ in this version.
   only root categories can be parents.
 - Documented how to switch the rich text editor to the bundled TinyMCE 7
   template, and its GPL license. TinyMCE 4 stays the default.
+- **Security:** Updated the bundled jQuery from 1.11.3 to 3.7.1 and jQuery UI
+  from 1.10.3 to 1.13.3; the old versions have known XSS vulnerabilities.
+  Custom admin JavaScript using ``feincms.jQuery`` may need updates for
+  jQuery 3, e.g. ``.on("load", ...)`` instead of ``.load(...)``.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~

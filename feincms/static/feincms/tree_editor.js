@@ -110,7 +110,7 @@ feincms.jQuery(($) => {
         $(`#page_marker-${key}`).addClass("children")
       })
 
-      $("div.drag_handle").bind("mousedown", (event) => {
+      $("div.drag_handle").on("mousedown", (event) => {
         const BEFORE = 0
         const AFTER = 1
         const CHILD = 2
@@ -122,7 +122,7 @@ feincms.jQuery(($) => {
         $("body")
           .addClass("dragging")
           .disableSelection()
-          .bind("mousemove", (event) => {
+          .on("mousemove", (event) => {
             // attach dragged item to mouse
             const cloned = originalRow.html()
             if ($("#ghost").length === 0) {
@@ -230,13 +230,13 @@ feincms.jQuery(($) => {
             $("body")
               .removeClass("dragging")
               .enableSelection()
-              .unbind("mousemove")
-              .unbind("mouseup")
+              .off("mousemove")
+              .off("mouseup")
             event.preventDefault()
           }
         })
 
-        $("body").bind("mouseup", () => {
+        $("body").on("mouseup", () => {
           if (moveTo.relativeTo) {
             const cutItem = extractItemId(
               originalRow.find(".page_marker").attr("id"),
@@ -280,8 +280,8 @@ feincms.jQuery(($) => {
             $("body")
               .removeClass("dragging")
               .enableSelection()
-              .unbind("mousemove")
-              .unbind("mouseup")
+              .off("mousemove")
+              .off("mouseup")
           }
         })
       })
