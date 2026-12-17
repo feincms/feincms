@@ -173,6 +173,11 @@ def _import_entry(
     # on) is imported like an entry of a plain zip file.
     entry_info = _json_or_empty(zi.comment) if is_export_file else {}
 
+    # By ZipInfo, not by name: with duplicate names, a name always reads the
+    # last entry. Read before deleting anything below, so that a corrupt entry
+    # doesn't cost the existing file.
+    content = ContentFile(z.read(zi))
+
     mf = None
     if overwrite:
         try:
@@ -185,9 +190,6 @@ def _import_entry(
         mf = MediaFile()
     # The column is NOT NULL
     mf.copyright = entry_info.get("copyright") or ""
-    # By ZipInfo, not by name: with duplicate names, a name always reads the
-    # last entry
-    content = ContentFile(z.read(zi))
     if overwrite:
         # Store the file at its path from the ZIP file instead of the field's
         # upload_to. (Don't change upload_to, it is shared by all media

@@ -193,6 +193,20 @@ class MediaLibraryZipImportTest(TestCase):
             list(mediafile.translations.values_list("caption", flat=True)), ["Edited"]
         )
 
+    def test_import_overwrite_corrupt_entry_keeps_file(self):
+        import_zipfile(None, True, self.zipfile("dir/a.txt"))
+
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("dir/a.txt", "replaced")
+        # Breaks the CRC check when reading the entry
+        corrupt = io.BytesIO(buf.getvalue().replace(b"replaced", b"REPLACED"))
+        with self.assertRaises(zipfile.BadZipFile):
+            import_zipfile(None, True, corrupt)
+
+        with MediaFile.objects.get().file.open("rb") as f:
+            self.assertEqual(f.read(), b"content")
+
     def test_export(self):
         import_zipfile(None, False, self.zipfile("first.txt"))
         mediafile = MediaFile.objects.get()

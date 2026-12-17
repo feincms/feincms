@@ -26,6 +26,8 @@ in this version.
   returned nothing or ``#broken-link``. ``get_singleton()`` no longer uses an
   ``assert`` to check that the template is a singleton, which ``python -O``
   would have skipped.
+- The media library's ZIP import reads an entry before deleting the file it
+  overwrites; before, a corrupt entry left the media file without its file.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~
