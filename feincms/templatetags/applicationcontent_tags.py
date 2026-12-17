@@ -2,7 +2,6 @@ from django import template
 from django.template import TemplateSyntaxError
 from django.template.defaulttags import kwarg_re
 from django.urls import NoReverseMatch
-from django.utils.encoding import smart_str
 
 from feincms.content.application.models import (
     ApplicationContent,
@@ -62,9 +61,7 @@ class AppReverseNode(template.Node):
 
     def render(self, context):
         args = [arg.resolve(context) for arg in self.args]
-        kwargs = {
-            smart_str(k, "ascii"): v.resolve(context) for k, v in self.kwargs.items()
-        }
+        kwargs = {k: v.resolve(context) for k, v in self.kwargs.items()}
         view_name = self.view_name.resolve(context)
         urlconf = self.urlconf.resolve(context)
 

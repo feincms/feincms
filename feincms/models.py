@@ -536,7 +536,7 @@ def create_base_model(inherit_from=models.Model):
                     stacklevel=2,
                 )
 
-            cls._feincms_content_model = type(str(name), (models.Model,), attrs)
+            cls._feincms_content_model = type(name, (models.Model,), attrs)
 
             # list of concrete content types
             cls._feincms_content_types = []
@@ -663,7 +663,7 @@ def create_base_model(inherit_from=models.Model):
                 "Meta": Meta,
             }
 
-            new_type = type(str(class_name), (model, feincms_content_base), attrs)
+            new_type = type(class_name, (model, feincms_content_base), attrs)
             cls._feincms_content_types.append(new_type)
 
             if callable(getattr(new_type, "process", None)):
@@ -795,12 +795,9 @@ def create_base_model(inherit_from=models.Model):
         @classmethod
         def register_with_reversion(cls, **kwargs):
             try:
-                from reversion.revisions import register
+                from reversion import register
             except ImportError:
-                try:
-                    from reversion import register
-                except ImportError:
-                    raise OSError("django-reversion is not installed")
+                raise OSError("django-reversion is not installed")
 
             follow = []
             for content_type in cls._feincms_content_types:

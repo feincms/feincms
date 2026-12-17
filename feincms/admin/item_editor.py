@@ -110,7 +110,7 @@ class ItemEditor(ExtensionModelAdmin):
 
             name = f"{content_type.__name__}FeinCMSInline"
             # TODO: We generate a new class every time. Is that really wanted?
-            inline_class = type(str(name), (inline,), attrs)
+            inline_class = type(name, (inline,), attrs)
             inlines.append(inline_class)
         return inlines
 
@@ -228,16 +228,6 @@ class ItemEditor(ExtensionModelAdmin):
 
     recover_form_template = "admin/feincms/recover_form.html"
 
-    # For Reversion < v2.0.0
-    def render_revision_form(
-        self, request, obj, version, context, revert=False, recover=False
-    ):
-        context.update(self.get_extra_context(request))
-        return super().render_revision_form(
-            request, obj, version, context, revert, recover
-        )
-
-    # For Reversion >= v2.0.0
     def _reversion_revisionform_view(
         self, request, version, template_name, extra_context=None
     ):

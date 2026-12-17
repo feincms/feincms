@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 def get_object(path, fail_silently=False):
     # Return early if path isn't a string (might already be an callable or
     # a class or whatever)
-    if not isinstance(path, str):  # XXX bytes?
+    if not isinstance(path, str):
         return path
 
     try:

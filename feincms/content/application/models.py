@@ -378,11 +378,7 @@ class ApplicationContent(models.Model):
             mimetype = mimetype.split(";")[0]
         mimetype = mimetype.strip()
 
-        is_ajax = (
-            request.is_ajax()
-            if hasattr(request, "is_ajax")
-            else request.headers.get("x-requested-with") == "XMLHttpRequest"
-        )
+        is_ajax = request.headers.get("x-requested-with") == "XMLHttpRequest"
         return (
             response.status_code != 200
             or is_ajax
@@ -455,10 +451,7 @@ class ApplicationContent(models.Model):
 
     @classmethod
     def closest_match(cls, urlconf_path):
-        try:
-            page_class = cls.parent.field.remote_field.model
-        except AttributeError:
-            page_class = cls.parent.field.rel.to
+        page_class = cls.parent.field.remote_field.model
 
         contents = (
             cls.objects.filter(
