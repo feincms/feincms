@@ -28,6 +28,11 @@ in this version.
   would have skipped.
 - The media library's ZIP import reads an entry before deleting the file it
   overwrites; before, a corrupt entry left the media file without its file.
+- The page admin looks up the original of a new translation
+  (``?translation_of=``) through its ``get_queryset()``, so it neither shows
+  nor copies the content of pages hidden from the user. Malformed values of
+  ``translation_of`` and ``parent`` are ignored instead of crashing the add
+  view.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~

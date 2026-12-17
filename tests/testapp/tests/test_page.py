@@ -8,6 +8,7 @@ from unittest import mock
 
 from django import forms, template
 from django.conf import settings
+from django.contrib import admin
 from django.contrib.auth.models import AnonymousUser, User
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.sites.models import Site
@@ -68,7 +69,9 @@ class PagesTestCase(TestCase):
     def login(self):
         self.assertTrue(self.client.login(username="test", password="test"))
 
-    def create_page_through_admin(self, title="Test page", parent="", **kwargs):
+    def create_page_through_admin(
+        self, title="Test page", parent="", query="", **kwargs
+    ):
         dic = {
             "title": title,
             "slug": kwargs.get("slug", slugify(title)),
@@ -110,7 +113,7 @@ class PagesTestCase(TestCase):
             "sectioncontent_set-MAX_NUM_FORMS": 10,
         }
         dic.update(kwargs)
-        return self.client.post("/admin/page/page/add/", dic)
+        return self.client.post("/admin/page/page/add/" + query, dic)
 
     def create_default_page_set_through_admin(self):
         self.login()
@@ -1410,6 +1413,64 @@ class PagesTestCase(TestCase):
         )
         self.assertEqual(
             self.client.get("/admin/page/page/add/?parent=2").status_code, 200
+        )
+
+    def test_add_translation(self):
+        self.create_default_page_set()
+        original = Page.objects.get(pk=1)
+        original.rawcontent_set.create(region="main", ordering=0, text="Hello")
+        self.login()
+
+        self.assertEqual(
+            self.client.get("/admin/page/page/add/?parent=abc").status_code, 200
+        )
+
+        # Malformed and unknown pks are ignored
+        for pk in ["abc", "42"]:
+            response = self.client.get(
+                f"/admin/page/page/add/?translation_of={pk}&language=de"
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertNotIn("adding_translation", response.context)
+
+        # Pages hidden by the admin's queryset are ignored too
+        # Extensions wrap the instance's get_queryset
+        modeladmin = admin.site._registry[Page]
+        get_queryset = modeladmin.get_queryset
+        with mock.patch.object(
+            modeladmin,
+            "get_queryset",
+            lambda request: get_queryset(request).exclude(pk=1),
+        ):
+            response = self.client.get(
+                "/admin/page/page/add/?translation_of=1&language=de"
+            )
+            self.assertNotIn("adding_translation", response.context)
+
+            self.create_page_through_admin(
+                "Hidden",
+                slug="hidden",
+                language="de",
+                query="?translation_of=1&language=de",
+                _copy_content_from_original="1",
+            )
+            self.assertFalse(Page.objects.get(slug="hidden").rawcontent_set.exists())
+
+        response = self.client.get("/admin/page/page/add/?translation_of=1&language=de")
+        self.assertTrue(response.context["adding_translation"])
+        self.create_page_through_admin(
+            "Visible",
+            slug="visible",
+            language="de",
+            query="?translation_of=1&language=de",
+            _copy_content_from_original="1",
+        )
+        self.assertEqual(
+            [
+                content.text
+                for content in Page.objects.get(slug="visible").rawcontent_set.all()
+            ],
+            ["Hello"],
         )
 
     def test_27_cached_url_clash(self):

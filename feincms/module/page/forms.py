@@ -6,6 +6,7 @@ import re
 
 from django.apps import apps
 from django.contrib.admin.widgets import ForeignKeyRawIdWidget
+from django.core.exceptions import ValidationError
 from django.forms.models import model_to_dict
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
@@ -78,7 +79,7 @@ class PageAdminForm(MPTTAdminForm):
                     if page.template.child_template:
                         data["template_key"] = page.template.child_template
                     kwargs["initial"] = data
-                except self.page_model.DoesNotExist:
+                except (ValueError, ValidationError, self.page_model.DoesNotExist):
                     pass
 
             elif "translation_of" in kwargs["initial"]:

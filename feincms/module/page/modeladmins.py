@@ -8,7 +8,7 @@ from threading import local
 from django.conf import settings as django_settings
 from django.contrib import admin, messages
 from django.contrib.contenttypes.models import ContentType
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import HttpResponseRedirect
 from django.templatetags.static import static
 from django.urls import reverse
@@ -121,16 +121,28 @@ class PageAdmin(item_editor.ItemEditor, tree_editor.TreeEditor):
         )
         return actions
 
+    def _translation_of(self, request):
+        """
+        Return the page named by the ``translation_of`` parameter, if the user
+        may see it in this admin
+        """
+        try:
+            return self.get_queryset(request).get(pk=request.GET["translation_of"])
+        except (ValueError, ValidationError, self.model.DoesNotExist):
+            return None
+
+    def get_changeform_initial_data(self, request):
+        initial = super().get_changeform_initial_data(request)
+        # The form prefills fields from the original translation
+        if "translation_of" in initial and self._translation_of(request) is None:
+            del initial["translation_of"]
+        return initial
+
     def add_view(self, request, **kwargs):
         kwargs["form_url"] = request.get_full_path()  # Preserve GET parameters
         if "translation_of" in request.GET and "language" in request.GET:
-            try:
-                original = self.model._tree_manager.get(
-                    pk=request.GET.get("translation_of")
-                )
-            except (AttributeError, self.model.DoesNotExist):
-                pass
-            else:
+            original = self._translation_of(request)
+            if original is not None:
                 language_code = request.GET["language"]
                 language = dict(django_settings.LANGUAGES).get(language_code, "")
                 kwargs["extra_context"] = {
@@ -163,11 +175,10 @@ class PageAdmin(item_editor.ItemEditor, tree_editor.TreeEditor):
                     # newly added object already has some
                     return response
 
-            try:
-                original = self.model._tree_manager.get(
-                    pk=request.GET.get("translation_of")
-                )
-                original = original.original_translation
+            original = self._translation_of(request)
+            # original_translation only exists with the translations extension
+            original = getattr(original, "original_translation", None)
+            if original is not None:
                 obj.copy_content_from(original)
                 obj.save()
 
@@ -178,8 +189,6 @@ class PageAdmin(item_editor.ItemEditor, tree_editor.TreeEditor):
                         " to the newly created page."
                     ),
                 )
-            except (AttributeError, self.model.DoesNotExist):
-                pass
 
         return response
 
