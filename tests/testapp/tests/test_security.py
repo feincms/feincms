@@ -9,6 +9,7 @@ from unittest import mock
 
 from django.contrib.auth.models import Permission, User
 from django.contrib.sites.models import Site
+from django.core.files.storage import InMemoryStorage
 from django.test import TestCase, override_settings
 
 from feincms import settings as feincms_settings
@@ -219,6 +220,20 @@ class MediaLibraryZipImportTest(TestCase):
 
         self.assertEqual(import_zipfile(None, True, self.zipfile("dir/a.txt")), 1)
         self.assertEqual(MediaFile.objects.filter(file="dir/a.txt").count(), 2)
+
+    def test_export_without_local_storage(self):
+        field = MediaFile._meta.get_field("file")
+        with mock.patch.object(field, "storage", InMemoryStorage()):
+            import_zipfile(None, False, self.zipfile("first.txt"))
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w") as z:
+                _write_export(z, MediaFile.objects.all())
+
+        buf.seek(0)
+        with zipfile.ZipFile(buf) as z:
+            (zi,) = z.infolist()
+            self.assertEqual(z.read(zi), b"content")
+            self.assertEqual(json.loads(zi.comment)["translations"][0]["lang"], "en")
 
     def test_export(self):
         import_zipfile(None, False, self.zipfile("first.txt"))

@@ -90,6 +90,11 @@ in this version.
   ``AssertionError`` when it is loaded.
 - The admin builds its HTML snippets with ``format_html()``, so values such
   as object URLs in the tree editor and template titles are escaped.
+- The media library's ZIP export reads the media files through their storage
+  and streams them into the archive, so it no longer needs local file paths or
+  loads whole files into memory. Entries are dated with the files'
+  modification time (or the media file's creation date) instead of the inode
+  change time. The export runs a few queries instead of several per file.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~

@@ -10,7 +10,7 @@
 import json
 import os
 import posixpath
-import time
+import shutil
 import zipfile
 from typing import IO
 
@@ -276,7 +276,7 @@ def export_zipfile(site, queryset):
     zip_name = f"export_{slugify(site.domain)}_{now:%Y%m%d}_{nonce}.zip"
 
     with zipfile.ZipFile(
-        os.path.join(django_settings.MEDIA_ROOT, zip_name), "w", allowZip64=True
+        os.path.join(django_settings.MEDIA_ROOT, zip_name), "w"
     ) as zip_file:
         _write_export(zip_file, queryset)
 
@@ -284,11 +284,21 @@ def export_zipfile(site, queryset):
 
 
 def _write_export(zip_file, queryset):
+    queryset = queryset.prefetch_related("categories", "translations")
+
+    # Category.path_list() climbs up the parents one query at a time
+    path_lists = {}
+
+    def path_list(cat):
+        if cat.pk not in path_lists:
+            path_lists[cat.pk] = cat.path_list()
+        return path_lists[cat.pk]
+
     # Save the used categories in the zip file's global comment
     used_categories = set()
     for mf in queryset:
         for cat in mf.categories.all():
-            used_categories.update(cat.path_list())
+            used_categories.update(path_list(cat))
 
     info = {
         "export_magic": export_magic,
@@ -298,7 +308,7 @@ def _write_export(zip_file, queryset):
                 "title": cat.title,
                 "slug": cat.slug,
                 "parent": cat.parent_id or 0,
-                "level": len(cat.path_list()),
+                "level": len(path_list(cat)),
             }
             for cat in used_categories
         ],
@@ -306,7 +316,6 @@ def _write_export(zip_file, queryset):
     zip_file.comment = json.dumps(info).encode()
 
     for mf in queryset:
-        ctime = time.localtime(os.stat(mf.file.path).st_ctime)
         info = json.dumps(
             {
                 "copyright": mf.copyright,
@@ -322,20 +331,21 @@ def _write_export(zip_file, queryset):
             }
         )
 
-        with open(mf.file.path, "rb") as file_data:
-            zip_info = zipfile.ZipInfo(
-                filename=mf.file.name,
-                date_time=(
-                    ctime.tm_year,
-                    ctime.tm_mon,
-                    ctime.tm_mday,
-                    ctime.tm_hour,
-                    ctime.tm_min,
-                    ctime.tm_sec,
-                ),
-            )
-            zip_info.comment = info.encode()
-            zip_file.writestr(zip_info, file_data.read())
+        zip_info = zipfile.ZipInfo(
+            filename=mf.file.name, date_time=_modified_time(mf).timetuple()[:6]
+        )
+        zip_info.comment = info.encode()
+        with mf.file.open("rb") as src, zip_file.open(zip_info, "w") as dest:
+            shutil.copyfileobj(src, dest)
 
 
-# ------------------------------------------------------------------------
+def _modified_time(mf):
+    """
+    Return the local modification time of the media file's file, or its
+    creation date if the storage doesn't know it
+    """
+    try:
+        dt = mf.file.storage.get_modified_time(mf.file.name)
+    except (NotImplementedError, OSError):
+        dt = mf.created
+    return timezone.localtime(dt) if timezone.is_aware(dt) else dt
