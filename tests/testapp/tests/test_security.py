@@ -522,6 +522,34 @@ class MediaLibraryBulkUploadPermissionsTest(TestCase):
         with MediaFile.objects.get(file="dir/a.txt").file.open("rb") as f:
             self.assertEqual(f.read(), b"replaced")
 
+    def test_import_errors(self):
+        def message(response):
+            # Unread messages of earlier requests are still there, too
+            return [str(m) for m in response.wsgi_request._messages][-1]
+
+        response = self.client.post(
+            "/admin/medialibrary/mediafile/mediafile-bulk-upload/",
+            {"data": io.BytesIO(b"not a zip file")},
+        )
+        self.assertEqual(message(response), "ZIP import failed: File is not a zip file")
+
+        for category, expected in [
+            ("abc", "ZIP import failed: invalid literal for int() with base 10: 'abc'"),
+            ("42", "ZIP import failed: Unknown category."),
+        ]:
+            response = self.upload("content", category=category)
+            self.assertEqual(message(response), expected)
+        self.assertFalse(MediaFile.objects.exists())
+
+        with (
+            mock.patch(
+                "feincms.module.medialibrary.modeladmins.import_zipfile",
+                side_effect=RuntimeError("bug"),
+            ),
+            self.assertRaises(RuntimeError),
+        ):
+            self.upload("content")
+
 
 class MediaFileOverwriteTest(TestCase):
     def test_overwrite_after_reconfigure(self):

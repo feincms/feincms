@@ -103,6 +103,9 @@ in this version.
   works with storages such as S3. Exports older than a day are deleted when
   the next export runs. Exports created by earlier versions
   (``export_*.zip`` in ``MEDIA_ROOT``) aren't deleted automatically.
+- The media library's ZIP import and export only report expected errors (a
+  broken ZIP file, an unknown category, storage errors) as admin messages, and
+  log them. Other exceptions aren't hidden behind a message anymore.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~
