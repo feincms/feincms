@@ -46,7 +46,9 @@ class MediaFileAdminForm(forms.ModelForm):
 
         if settings.FEINCMS_MEDIAFILE_OVERWRITE and self.instance.id:
             field = self.instance.file.field
-            if not hasattr(field, "_feincms_generate_filename_patched"):
+            # Check the method, not the field: MediaFile.reconfigure() might
+            # have replaced it since
+            if not getattr(field.generate_filename, "_feincms_overwrite", False):
                 original_generate = field.generate_filename
 
                 def _gen_fname(instance, filename):
@@ -59,8 +61,8 @@ class MediaFileAdminForm(forms.ModelForm):
 
                     return original_generate(instance, filename)
 
+                _gen_fname._feincms_overwrite = True
                 field.generate_filename = _gen_fname
-                field._feincms_generate_filename_patched = True
 
     def clean_file(self):
         if settings.FEINCMS_MEDIAFILE_OVERWRITE and self.instance.id:

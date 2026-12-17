@@ -71,6 +71,9 @@ in this version.
 - Contents nested too deeply render as an empty string; before,
   ``feincms_render_region`` crashed with a ``TypeError`` and
   ``feincms_render_content`` rendered ``None``.
+- ``FEINCMS_MEDIAFILE_OVERWRITE`` keeps working after
+  ``MediaFile.reconfigure(upload_to=...)``; before, files replaced after such a
+  call got a new name when the media file admin had been used before it.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~

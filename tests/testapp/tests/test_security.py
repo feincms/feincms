@@ -5,12 +5,14 @@ import shutil
 import tempfile
 import warnings
 import zipfile
+from unittest import mock
 
 from django.contrib.auth.models import Permission, User
 from django.contrib.sites.models import Site
 from django.test import TestCase, override_settings
 
 from feincms import settings as feincms_settings
+from feincms.module.medialibrary.forms import MediaFileAdminForm
 from feincms.module.medialibrary.models import Category, MediaFile
 from feincms.module.medialibrary.zip import (
     _write_export,
@@ -476,3 +478,25 @@ class MediaLibraryBulkUploadPermissionsTest(TestCase):
         self.upload("replaced", overwrite="on")
         with MediaFile.objects.get(file="dir/a.txt").file.open("rb") as f:
             self.assertEqual(f.read(), b"replaced")
+
+
+class MediaFileOverwriteTest(TestCase):
+    def test_overwrite_after_reconfigure(self):
+        field = MediaFile._meta.get_field("file")
+        upload_to = field.upload_to
+        self.addCleanup(setattr, field, "upload_to", upload_to)
+        self.addCleanup(field.__dict__.pop, "generate_filename", None)
+
+        mediafile = MediaFile.objects.create(file="somefile.jpg")
+        mediafile.original_name = "original.jpg"
+        with mock.patch.object(feincms_settings, "FEINCMS_MEDIAFILE_OVERWRITE", True):
+            MediaFileAdminForm(instance=mediafile)
+            self.assertEqual(
+                field.generate_filename(mediafile, "new.jpg"), "original.jpg"
+            )
+
+            MediaFile.reconfigure(upload_to=lambda instance, filename: filename)
+            MediaFileAdminForm(instance=mediafile)
+            self.assertEqual(
+                field.generate_filename(mediafile, "new.jpg"), "original.jpg"
+            )
