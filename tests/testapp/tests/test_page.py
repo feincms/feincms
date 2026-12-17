@@ -1515,6 +1515,15 @@ class PagesTestCase(TestCase):
         response = self.client.get(reverse("admin:page_page_change", args=(page1.id,)))
         self.assertContains(response, "val42")
 
+    def test_item_editor_checks_content_editor_installed(self):
+        page_admin = admin.site._registry[Page]
+        self.assertEqual(page_admin.check(), [])
+        with mock.patch(
+            "feincms.admin.item_editor.apps.is_installed", return_value=False
+        ):
+            errors = page_admin.check()
+        self.assertEqual([error.id for error in errors], ["feincms.E001"])
+
     def test_item_editor_content_editor(self):
         self.create_default_page_set()
         self.login()
