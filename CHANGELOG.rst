@@ -83,6 +83,8 @@ in this version.
   later ``get_translation()`` could return a translation in the wrong language.
 - ``redirect_to`` values only reference objects when app label and model name
   are separated by a dot; before, any character matched (e.g. ``pageXpage:1``).
+- Raised the minimum version of Pillow to 9.1, which added the
+  ``Image.Resampling`` enum the thumbnailers use.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~

@@ -38,7 +38,7 @@ dynamic = [
 dependencies = [
   "django>=4.2",
   "django-mptt>=0.7.1",
-  "pillow>=2",
+  "pillow>=9.1",
 ]
 optional-dependencies.tests = [
   "coverage",
