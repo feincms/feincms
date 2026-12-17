@@ -46,8 +46,9 @@ def get_model_instance(app_label, model_name, pk):
     content types that accept e.g. either an internal or external link.
     """
 
-    model = apps.get_model(app_label, model_name)
-    if not model:
+    try:
+        model = apps.get_model(app_label, model_name)
+    except LookupError:
         return None
 
     try:

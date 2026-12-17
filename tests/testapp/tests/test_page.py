@@ -1730,6 +1730,14 @@ class PagesTestCase(TestCase):
 
         feincms_settings.FEINCMS_ALLOW_EXTRA_PATH = old
 
+    def test_redirect_to_unknown_model(self):
+        self.create_page(
+            title="redirect", redirect_to="nosuchapp.nosuchmodel:1", active=True
+        )
+        # The raw value is used as the target, and Django refuses to redirect
+        # to its "nosuchapp.nosuchmodel" scheme
+        self.assertEqual(self.client.get("/redirect/").status_code, 400)
+
     def test_35_redirect_to_inactive_translation(self):
         welcome = self.create_page(title="welcome", active=True, language="en")
         self.create_page(
