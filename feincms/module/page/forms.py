@@ -8,7 +8,7 @@ from django.apps import apps
 from django.contrib.admin.widgets import ForeignKeyRawIdWidget
 from django.core.exceptions import ValidationError
 from django.forms.models import model_to_dict
-from django.utils.safestring import mark_safe
+from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 from mptt.forms import MPTTAdminForm
 
@@ -131,8 +131,11 @@ class PageAdminForm(MPTTAdminForm):
                     choices.append(
                         (
                             template.key,
-                            mark_safe(
-                                f'<img src="{template.preview_image}" alt="{template.key}" /> {template.title}'
+                            format_html(
+                                '<img src="{}" alt="{}" /> {}',
+                                template.preview_image,
+                                template.key,
+                                template.title,
                             ),
                         )
                     )

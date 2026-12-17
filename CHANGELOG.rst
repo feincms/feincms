@@ -88,6 +88,8 @@ in this version.
 - The ``medialibrary_to_filer`` management command supports custom user models
   and reports missing content types with an error instead of an
   ``AssertionError`` when it is loaded.
+- The admin builds its HTML snippets with ``format_html()``, so values such
+  as object URLs in the tree editor and template titles are escaped.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~

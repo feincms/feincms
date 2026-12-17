@@ -20,7 +20,7 @@ from django.http import (
 )
 from django.templatetags.static import static
 from django.utils.encoding import force_str
-from django.utils.html import escape
+from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext, gettext_lazy as _
 from mptt.exceptions import InvalidMove
@@ -42,12 +42,12 @@ def django_boolean_icon(field_val, alt_text=None, title=None):
     # Origin: contrib/admin/templatetags/admin_list.py
     BOOLEAN_MAPPING = {True: "yes", False: "no", None: "unknown"}
     alt_text = alt_text or BOOLEAN_MAPPING[field_val]
-    if title is not None:
-        title = f'title="{title}" '
-    else:
-        title = ""
     icon_url = static(f"feincms/img/icon-{BOOLEAN_MAPPING[field_val]}.gif")
-    return mark_safe(f'<img src="{icon_url}" alt="{alt_text}" {title}/>')
+    if title is not None:
+        return format_html(
+            '<img src="{}" alt="{}" title="{}" />', icon_url, alt_text, title
+        )
+    return format_html('<img src="{}" alt="{}" />', icon_url, alt_text)
 
 
 def _build_tree_structure(queryset):
@@ -88,23 +88,22 @@ def ajax_editable_boolean_cell(item, attr, text="", override=None):
     static image for the override boolean with no user interaction possible
     (useful for "disabled and you can't change it" situations).
     """
-    if text:
-        text = f"&nbsp;({text})"
-
     if override is not None:
-        a = [django_boolean_icon(override, text), text]
+        content = format_html(
+            "{}{}",
+            django_boolean_icon(override, text),
+            format_html("&nbsp;({})", text) if text else "",
+        )
     else:
-        value = getattr(item, attr)
-        a = [
+        content = format_html(
             '<input type="checkbox" data-inplace data-inplace-id="{}"'
-            ' data-inplace-attribute="{}" {}>'.format(
-                item.pk, attr, 'checked="checked"' if value else ""
-            )
-        ]
+            ' data-inplace-attribute="{}" {}>',
+            item.pk,
+            attr,
+            mark_safe('checked="checked"') if getattr(item, attr) else "",
+        )
 
-    a.insert(0, '<div id="wrap_%s_%d">' % (attr, item.pk))
-    a.append("</div>")
-    return mark_safe("".join(a))
+    return format_html('<div id="wrap_{}_{}">{}</div>', attr, item.pk, content)
 
 
 # ------------------------------------------------------------------------
@@ -250,17 +249,21 @@ class TreeEditor(ExtensionModelAdmin):
         the object's depth in the hierarchy.
         """
         mptt_opts = item._mptt_meta
-        r = ""
         try:
             url = item.get_absolute_url()
         except AttributeError:
             url = None
 
-        if url:
-            r = (
+        hidden = (
+            format_html(
                 '<input type="hidden" class="medialibrary_file_path"'
-                ' value="%s" id="_refkey_%d" />'
-            ) % (url, item.pk)
+                ' value="{}" id="_refkey_{}" />',
+                url,
+                item.pk,
+            )
+            if url
+            else ""
+        )
 
         changeable_class = ""
         if not self.changeable(item):
@@ -269,23 +272,21 @@ class TreeEditor(ExtensionModelAdmin):
         if not item.parent_id:
             tree_root_class = " tree-root"
 
-        r += (
-            '<span id="page_marker-%d" class="page_marker%s%s"'
-            ' style="width: %dpx;">&nbsp;</span>&nbsp;'
-        ) % (
+        if hasattr(item, "short_title") and callable(item.short_title):
+            title = item.short_title()
+        else:
+            title = f"{item}"
+
+        return format_html(
+            '{}<span id="page_marker-{}" class="page_marker{}{}"'
+            ' style="width: {}px;">&nbsp;</span>&nbsp;{}',
+            hidden,
             item.pk,
             changeable_class,
             tree_root_class,
             14 + getattr(item, mptt_opts.level_attr) * 18,
+            title,
         )
-
-        #        r += '<span tabindex="0">'
-        if hasattr(item, "short_title") and callable(item.short_title):
-            r += escape(item.short_title())
-        else:
-            r += escape(f"{item}")
-        #        r += '</span>'
-        return mark_safe(r)
 
     indented_short_title.short_description = _("title")
 

@@ -12,7 +12,7 @@ from django.db import models
 from django.db.models import Q
 from django.utils import timezone
 from django.utils.cache import patch_response_headers
-from django.utils.html import mark_safe
+from django.utils.html import format_html, mark_safe
 from django.utils.translation import gettext_lazy as _
 
 from feincms import extensions
@@ -131,11 +131,10 @@ class Extension(extensions.Extension):
 
     def handle_modeladmin(self, modeladmin):
         def datepublisher_admin(self, obj):
-            return mark_safe(
-                "{} &ndash; {}".format(
-                    format_date(obj.publication_date),
-                    format_date(obj.publication_end_date, "&infin;"),
-                )
+            return format_html(
+                "{} &ndash; {}",
+                format_date(obj.publication_date),
+                format_date(obj.publication_end_date, mark_safe("&infin;")),
             )
 
         datepublisher_admin.short_description = _("visible from - to")
