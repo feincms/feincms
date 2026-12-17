@@ -41,6 +41,12 @@ in this version.
   so thumbnails were never updated.
 - The ``cropscale`` filter converts images with transparency to RGB when the
   thumbnail is a JPEG; before, it failed and returned the original image.
+- ``etag_request_processor`` no longer crashes with a ``TypeError`` when the
+  changedate extension isn't registered: ``Page.last_modified()`` takes an
+  optional ``request`` now, with and without the extension.
+- The changedate extension's ``Last-Modified`` header is correct when
+  ``TIME_ZONE`` isn't UTC; before, it was off by the time zone's UTC offset. Pages without
+  a modification date no longer crash ``last_modified_response_processor``.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~

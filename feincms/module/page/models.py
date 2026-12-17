@@ -333,7 +333,7 @@ class BasePage(create_base_model(MPTTModel), ContentModelMixin):
         """
         return
 
-    def last_modified(self, request):
+    def last_modified(self, request=None):
         """
         Generate a last modified date for this page.
         Since a standard page has no way of knowing this, we always return
