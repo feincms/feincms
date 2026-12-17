@@ -317,6 +317,13 @@ class PagesTestCase(TestCase):
         )
         self.assertContains(move(position="up", cut_item="1", pasted_on="3"), "FAIL")
 
+    def test_best_match_for_path_below_inactive_page(self):
+        root = self.create_page("Root", override_url="/", active=True)
+        a = self.create_page("a", parent=root, active=False)
+        self.create_page("b", parent=a, active=True)
+
+        self.assertEqual(Page.objects.best_match_for_path("/a/b/c/"), root)
+
     def test_render_to_response_best_match(self):
         from feincms.shortcuts import render_to_response_best_match
 

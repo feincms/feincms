@@ -65,6 +65,9 @@ in this version.
   returns ``None`` for them.
 - The page admin shows the object referenced by ``redirect_to`` next to the
   field again; the widget overrode a method Django stopped calling in 2.1.
+- ``Page.objects.best_match_for_path()`` (and therefore the frontend with
+  ``best_match=True``) continues with shorter paths when the longest match is
+  below an inactive page; before, it gave up and the request ended in a 404.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~
