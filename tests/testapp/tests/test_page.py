@@ -105,6 +105,9 @@ class PagesTestCase(TestCase):
             "categoriescontent_set-TOTAL_FORMS": 0,
             "categoriescontent_set-INITIAL_FORMS": 0,
             "categoriescontent_set-MAX_NUM_FORMS": 10,
+            "sectioncontent_set-TOTAL_FORMS": 0,
+            "sectioncontent_set-INITIAL_FORMS": 0,
+            "sectioncontent_set-MAX_NUM_FORMS": 10,
         }
         dic.update(kwargs)
         return self.client.post("/admin/page/page/add/", dic)
@@ -327,6 +330,35 @@ class PagesTestCase(TestCase):
             {"a": 1, "feincms_page": Page.objects.get(slug="test-child-page")},
         )
 
+    def test_section_content(self):
+        from feincms.content.section.models import SectionContent
+
+        self.create_default_page_set()
+        page = Page.objects.get(pk=1)
+        Page.content_type_for(SectionContent).objects.create(
+            parent=page,
+            region="main",
+            ordering=0,
+            title="Section",
+            richtext="<p>Hi</p>",
+        )
+
+        page = Page.objects.get(pk=1)
+        self.assertEqual(
+            [content.render() for content in page.content.main],
+            [
+                (
+                    [
+                        "content/section/nomedia_default.html",
+                        "content/section/nomedia.html",
+                        "content/section/default.html",
+                        "content/section/default.html",
+                    ],
+                    {"content": page.content.main[0]},
+                )
+            ],
+        )
+
     def test_07_tree_editor_toggle_boolean(self):
         self.create_default_page_set()
 
@@ -445,6 +477,9 @@ class PagesTestCase(TestCase):
             "categoriescontent_set-TOTAL_FORMS": 0,
             "categoriescontent_set-INITIAL_FORMS": 0,
             "categoriescontent_set-MAX_NUM_FORMS": 10,
+            "sectioncontent_set-TOTAL_FORMS": 0,
+            "sectioncontent_set-INITIAL_FORMS": 0,
+            "sectioncontent_set-MAX_NUM_FORMS": 10,
         }
         data.update(kwargs)
 

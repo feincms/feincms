@@ -17,6 +17,8 @@ in this version.
   or malformed node ids return a 400 response instead of a server error.
 - ``feincms.shortcuts.render_to_response_best_match`` works again; it called a
   manager method removed in FeinCMS 1.4.
+- Pages with a ``SectionContent`` no longer crash with a ``TypeError`` when
+  their content is rendered.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~
