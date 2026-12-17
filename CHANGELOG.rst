@@ -10,6 +10,27 @@ Thanks to Martin J. Laubach for the code review which found the problems fixed
 in this version.
 
 - Dropped support for Django 4.2. Django 5.2 or better is required now.
+- **Backwards incompatible:** The ``TreeEditor`` is now built on
+  django-mptt's ``DraggableMPTTAdmin`` (it requires a django-mptt version
+  with ``DraggableMPTTAdmin.move_node``). The drag and drop, collapsing and
+  keyboard navigation code comes from django-mptt; FeinCMS keeps the
+  editable booleans, object permissions, ``indented_short_title`` and the
+  actions column. Changes:
+
+  - The drag handle and expand/collapse toggle live in a new first column,
+    ``tree_actions``. The ``#page_marker-<pk>`` and ``.drag_handle``
+    elements are gone; use ``.tree-node[data-pk]`` and ``.drag-handle``.
+  - The collapsed nodes are stored in the browser's local storage instead of
+    a cookie, so everybody starts with a collapsed tree once.
+  - "Expand tree" and "Collapse tree" are object tools instead of a
+    "Shortcuts" box in the filter sidebar.
+  - AJAX requests send ``cmd`` instead of ``__cmd`` (``__cmd`` still works).
+    Moves with unknown pks get a "FAIL" response instead of a 400.
+  - Moves are logged in the admin log.
+  - Pages are 2000 items long by default (``list_per_page``), as in
+    django-mptt.
+  - The tree editor template doesn't load ``feincms.jQuery`` and
+    ``js.cookie.js`` anymore.
 - Removed the modules which only raised a ``DeprecationWarning`` pointing to
   the new import path: ``feincms.module.extensions.*`` (use
   ``feincms.extensions.*``), ``feincms.content.medialibrary.models`` (use

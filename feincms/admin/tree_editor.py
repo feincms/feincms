@@ -6,10 +6,9 @@ import json
 import logging
 from functools import reduce
 
-from django.contrib.admin.actions import delete_selected
 from django.contrib.admin.views import main
 from django.contrib.auth import get_permission_codename
-from django.core.exceptions import ValidationError
+from django.core.exceptions import ImproperlyConfigured
 from django.db.models import Q
 from django.http import (
     HttpResponse,
@@ -19,10 +18,10 @@ from django.http import (
     HttpResponseServerError,
 )
 from django.templatetags.static import static
-from django.utils.encoding import force_str
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
-from django.utils.translation import gettext, gettext_lazy as _
+from django.utils.translation import gettext_lazy as _
+from mptt.admin import DraggableMPTTAdmin
 from mptt.exceptions import InvalidMove
 from mptt.forms import MPTTAdminForm
 
@@ -48,29 +47,6 @@ def django_boolean_icon(field_val, alt_text=None, title=None):
             '<img src="{}" alt="{}" title="{}" />', icon_url, alt_text, title
         )
     return format_html('<img src="{}" alt="{}" />', icon_url, alt_text)
-
-
-def _build_tree_structure(queryset):
-    """
-    Build an in-memory representation of the item tree, trying to keep
-    database accesses down to a minimum. The returned dictionary looks like
-    this (as json dump):
-
-        {"6": [7, 8, 10]
-         "7": [12],
-         "8": [],
-         ...
-         }
-    """
-    all_nodes = {}
-
-    mptt_opts = queryset.model._mptt_meta
-    items = queryset.order_by(mptt_opts.tree_id_attr, mptt_opts.left_attr).values_list(
-        "pk", f"{mptt_opts.parent_attr}_id"
-    )
-    for p_id, parent_id in items:
-        all_nodes.setdefault(str(parent_id) if parent_id else 0, []).append(p_id)
-    return all_nodes
 
 
 # ------------------------------------------------------------------------
@@ -141,14 +117,11 @@ class ChangeList(main.ChangeList):
 
     def get_queryset(self, *args, **kwargs):
         mptt_opts = self.model._mptt_meta
-        qs = (
+        return (
             super()
             .get_queryset(*args, **kwargs)
             .order_by(mptt_opts.tree_id_attr, mptt_opts.left_attr)
         )
-        # Force has_filters, so that the expand/collapse in sidebar is visible
-        self.has_filters = True
-        return qs
 
     def get_results(self, request):
         mptt_opts = self.model._mptt_meta
@@ -195,11 +168,20 @@ class ChangeList(main.ChangeList):
             )
 
 
+if not hasattr(DraggableMPTTAdmin, "move_node"):  # pragma: no cover
+    raise ImproperlyConfigured(
+        "The TreeEditor needs a version of django-mptt with"
+        " DraggableMPTTAdmin.move_node."
+    )
+
+
 # ------------------------------------------------------------------------
-class TreeEditor(ExtensionModelAdmin):
+class TreeEditor(ExtensionModelAdmin, DraggableMPTTAdmin):
     """
     The ``TreeEditor`` modifies the standard Django administration change list
     to a drag-drop enabled interface for django-mptt_-managed Django models.
+    It builds on django-mptt's ``DraggableMPTTAdmin`` and adds editable
+    booleans, object permissions and the ``indented_short_title`` column.
 
     .. _django-mptt: https://github.com/django-mptt/django-mptt/
     """
@@ -216,12 +198,20 @@ class TreeEditor(ExtensionModelAdmin):
         super().__init__(*args, **kwargs)
 
         self.list_display = list(self.list_display)
+        for column in ("tree_actions", "indented_title"):
+            if column in self.list_display:
+                self.list_display.remove(column)
 
         if "indented_short_title" not in self.list_display:
-            if self.list_display[0] == "action_checkbox":
-                self.list_display[1] = "indented_short_title"
-            else:
+            if self.list_display and self.list_display[0] != "action_checkbox":
                 self.list_display[0] = "indented_short_title"
+            else:
+                self.list_display.insert(
+                    1 if self.list_display else 0, "indented_short_title"
+                )
+        self.list_display.insert(
+            self.list_display.index("indented_short_title"), "tree_actions"
+        )
         self.list_display_links = ("indented_short_title",)
 
         opts = self.model._meta
@@ -243,12 +233,26 @@ class TreeEditor(ExtensionModelAdmin):
     def changeable(self, item):
         return getattr(item, "feincms_changeable", True)
 
+    def tree_actions(self, item):
+        """
+        The drag handle and the expand/collapse toggle used by django-mptt's
+        JavaScript. Items the user cannot change get no drag handle.
+        """
+        return format_html(
+            '<div class="{}"></div>'
+            '<div class="tree-node" data-pk="{}" data-level="{}"></div>',
+            "drag-handle" if self.changeable(item) else "",
+            item.pk,
+            item._mpttfield("level"),
+        )
+
+    tree_actions.short_description = ""
+
     def indented_short_title(self, item):
         """
         Generate a short title for an object, indent it depending on
         the object's depth in the hierarchy.
         """
-        mptt_opts = item._mptt_meta
         try:
             url = item.get_absolute_url()
         except AttributeError:
@@ -265,26 +269,16 @@ class TreeEditor(ExtensionModelAdmin):
             else ""
         )
 
-        changeable_class = ""
-        if not self.changeable(item):
-            changeable_class = " tree-item-not-editable"
-        tree_root_class = ""
-        if not item.parent_id:
-            tree_root_class = " tree-root"
-
         if hasattr(item, "short_title") and callable(item.short_title):
             title = item.short_title()
         else:
             title = f"{item}"
 
         return format_html(
-            '{}<span id="page_marker-{}" class="page_marker{}{}"'
-            ' style="width: {}px;">&nbsp;</span>&nbsp;{}',
+            '{}<span class="{}" style="padding-left:{}px">{}</span>',
             hidden,
-            item.pk,
-            changeable_class,
-            tree_root_class,
-            14 + getattr(item, mptt_opts.level_attr) * 18,
+            "tree-item" if self.changeable(item) else "tree-item not-editable",
+            item._mpttfield("level") * self.mptt_level_indent,
             title,
         )
 
@@ -401,46 +395,17 @@ class TreeEditor(ExtensionModelAdmin):
         return ChangeList
 
     def changelist_view(self, request, extra_context=None, *args, **kwargs):
-        """
-        Handle the changelist view, the django view for the model instances
-        change list/actions page.
-        """
-
         if "actions_column" not in self.list_display:
             self.list_display.append("actions_column")
 
-        # handle common AJAX requests
-        if "__cmd" in request.POST:
-            cmd = request.POST.get("__cmd")
-            if cmd == "toggle_boolean":
-                return self._toggle_boolean(request)
-            elif cmd == "move_node":
-                return self._move_node(request)
-
+        # FeinCMS used to send "__cmd", django-mptt sends "cmd"
+        cmd = request.POST.get("cmd") or request.POST.get("__cmd")
+        if cmd == "toggle_boolean":
+            return self._toggle_boolean(request)
+        elif cmd == "move_node":
+            return self._move_node(request)
+        elif cmd:
             return HttpResponseBadRequest("Oops. AJAX request not understood.")
-
-        extra_context = extra_context or {}
-
-        extra_context.update(
-            {
-                "tree_structure": mark_safe(
-                    json.dumps(
-                        obj=_build_tree_structure(self.get_queryset(request)),
-                        separators=(",", ":"),
-                    )
-                ),
-                "node_levels": mark_safe(
-                    json.dumps(
-                        dict(
-                            self.get_queryset(request)
-                            .order_by()
-                            .values_list("pk", self.model._mptt_meta.level_attr)
-                        ),
-                        separators=(",", ":"),
-                    )
-                ),
-            }
-        )
 
         return super().changelist_view(request, extra_context, *args, **kwargs)
 
@@ -483,114 +448,30 @@ class TreeEditor(ExtensionModelAdmin):
 
         return r and super().has_delete_permission(request, obj)
 
-    def _move_node(self, request):
-        if hasattr(self.model.objects, "move_node"):
-            tree_manager = self.model.objects
-        else:
-            tree_manager = self.model._tree_manager
-
-        position = request.POST.get("position")
-        if position not in ("last-child", "left", "right"):
-            self.message_user(request, _("Did not understand moving instruction."))
-            return HttpResponse("FAIL")
-
-        queryset = self.get_queryset(request)
-        try:
-            cut_item = queryset.filter(pk=request.POST.get("cut_item")).first()
-            pasted_on = queryset.filter(pk=request.POST.get("pasted_on")).first()
-        except (TypeError, ValueError, ValidationError):
-            cut_item = pasted_on = None
-        if cut_item is None or pasted_on is None:
-            return HttpResponseBadRequest("Malformed request")
-
+    def move_node(self, request, cut_item, pasted_on, position):
         new_parent = pasted_on if position == "last-child" else pasted_on.parent
-        if not self.has_change_permission(request, cut_item) or (
-            new_parent is not None
-            and not self.has_change_permission(request, new_parent)
-        ):
-            self.message_user(request, _("No permission"))
-            return HttpResponse("FAIL")
-
         if (
             new_parent is not None
             and new_parent.pk
             != getattr(cut_item, f"{cut_item._mptt_meta.parent_attr}_id")
             and getattr(getattr(new_parent, "template", None), "enforce_leaf", False)
         ):
-            self.message_user(
-                request, _("This page does not allow attachment of child pages")
-            )
-            return HttpResponse("FAIL")
+            raise InvalidMove(_("This page does not allow attachment of child pages"))
 
-        try:
-            tree_manager.move_node(cut_item, pasted_on, position)
-        except InvalidMove as e:
-            self.message_user(request, f"{e}")
-            return HttpResponse("FAIL")
+        super().move_node(request, cut_item, pasted_on, position)
 
         # Ensure that model save methods have been run (required to update
         # Page._cached_url values, might also be helpful for other models
         # inheriting MPTTModel)
-        for item in queryset.filter(id__in=(cut_item.pk, pasted_on.pk)):
+        for item in self.model._default_manager.filter(
+            pk__in=(cut_item.pk, pasted_on.pk)
+        ):
             item.save()
 
-        self.message_user(
-            request, gettext("%s has been moved to a new position.") % cut_item
-        )
-        return HttpResponse("OK")
-
     def _actions_column(self, instance):
-        if self.changeable(instance):
-            return ['<div class="drag_handle"></div>']
         return []
 
     def actions_column(self, instance):
         return mark_safe(" ".join(self._actions_column(instance)))
 
     actions_column.short_description = _("actions")
-
-    def delete_selected_tree(self, modeladmin, request, queryset):
-        """
-        Deletes multiple instances and makes sure the MPTT fields get
-        recalculated properly. (Because merely doing a bulk delete doesn't
-        trigger the post_delete hooks.)
-        """
-        # If this is True, the confirmation page has been displayed
-        if request.POST.get("post"):
-            n = 0
-            # TODO: The disable_mptt_updates / rebuild is a work around
-            # for what seems to be a mptt problem when deleting items
-            # in a loop. Revisit this, there should be a better solution.
-            with queryset.model.objects.disable_mptt_updates():
-                for obj in queryset:
-                    if self.has_delete_permission(request, obj):
-                        obj.delete()
-                        n += 1
-                        obj_display = force_str(obj)
-                        self.log_deletion(request, obj, obj_display)
-                    else:
-                        logger.warning(
-                            'Denied delete request by "%s" for object #%s',
-                            request.user,
-                            obj.id,
-                        )
-            if n > 0:
-                queryset.model.objects.rebuild()
-            self.message_user(
-                request, _("Successfully deleted %(count)d items.") % {"count": n}
-            )
-            # Return None to display the change list page again
-            return None
-        else:
-            # (ab)using the built-in action to display the confirmation page
-            return delete_selected(self, request, queryset)
-
-    def get_actions(self, request):
-        actions = super().get_actions(request)
-        if "delete_selected" in actions:
-            actions["delete_selected"] = (
-                self.delete_selected_tree,
-                "delete_selected",
-                _("Delete selected %(verbose_name_plural)s"),
-            )
-        return actions

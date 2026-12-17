@@ -31,7 +31,7 @@ if PLAYWRIGHT_AVAILABLE:
     @pytest.fixture
     def admin_page(page, live_server):
         User.objects.create_superuser("admin", "admin@test.com", "testpass123")
-        # The tree editor's drag handles are in the last column of a wide table
+        # Keep the whole changelist table inside the viewport
         page.set_viewport_size({"width": 1920, "height": 1080})
         page.goto(f"{live_server.url}/admin/login/")
         page.fill("#id_username", "admin")
@@ -105,17 +105,24 @@ if PLAYWRIGHT_AVAILABLE:
         first.refresh_from_db()
         assert first.in_navigation
 
+        def row(page_):
+            return page.locator(f'.tree-node[data-pk="{page_.pk}"]').locator(
+                "xpath=ancestor::tr"
+            )
+
         # Drag the second page onto the middle of the first one's row
-        row = page.locator(f"#page_marker-{first.pk}").locator("xpath=ancestor::tr")
-        box = row.bounding_box()
+        box = row(first).bounding_box()
         with page.expect_navigation():
             drag(
                 page,
-                page.locator(f"#page_marker-{second.pk}")
-                .locator("xpath=ancestor::tr")
-                .locator("div.drag_handle"),
+                row(second).locator("div.drag-handle"),
                 box["x"] + 200,
                 box["y"] + box["height"] / 2,
             )
         second.refresh_from_db()
         assert second.parent == first
+
+        # The first page has children now, which can be collapsed
+        expect(row(second)).to_be_visible()
+        row(first).locator(".tree-node").click()
+        expect(row(second)).to_be_hidden()
