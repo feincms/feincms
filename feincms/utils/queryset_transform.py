@@ -107,14 +107,4 @@ class TransformQuerySet(models.query.QuerySet):
                 fn(self._result_cache)
 
 
-if hasattr(models.Manager, "from_queryset"):
-    TransformManager = models.Manager.from_queryset(TransformQuerySet)
-
-else:
-
-    class TransformManager(models.Manager):
-        def get_queryset(self):
-            return TransformQuerySet(self.model, using=self._db)
-
-        def transform(self, *fn):
-            return self.get_queryset().transform(*fn)
+TransformManager = models.Manager.from_queryset(TransformQuerySet)

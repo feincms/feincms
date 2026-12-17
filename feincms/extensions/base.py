@@ -17,11 +17,9 @@ class ExtensionsMixin:
         """
         Register all extensions passed as arguments.
 
-        Extensions should be specified as a string to the python module
-        containing the extension. If it is a bundled extension of FeinCMS,
-        you do not need to specify the full python module path -- only
-        specifying the last part (f.e. ``'seo'`` or ``'translations'``) is
-        sufficient.
+        Extensions should be specified as the full path to the python module
+        containing the extension (f.e. ``'feincms.extensions.seo'``) or as
+        ``Extension`` subclasses.
         """
 
         if not hasattr(cls, "_extensions"):
@@ -41,10 +39,9 @@ class ExtensionsMixin:
                 try:
                     extension = get_object(ext)
                 except (AttributeError, ImportError, ValueError):
-                    if not extension:
-                        raise ImproperlyConfigured(
-                            f"{ext} is not a valid extension for {cls.__name__}"
-                        )
+                    raise ImproperlyConfigured(
+                        f"{ext} is not a valid extension for {cls.__name__}"
+                    )
 
             if hasattr(extension, "Extension"):
                 extension = extension.Extension

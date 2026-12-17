@@ -70,13 +70,12 @@ else:
                 ('whatever', _('Whatever')),
             ))
 
-        For a media file of type 'image' and type 'lightbox', the following
-        templates are tried in order:
+        For type 'lightbox', the following templates are tried in order:
 
-        * content/mediafile/image_lightbox.html
-        * content/mediafile/lightbox.html
-        * content/mediafile/image.html
-        * content/mediafile/default.html
+        * content/filer/image_lightbox.html
+        * content/filer/lightbox.html
+        * content/filer/image.html
+        * content/filer/default.html
 
         The context contains ``content`` and ``request`` (if available).
 
