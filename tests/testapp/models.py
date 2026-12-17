@@ -31,7 +31,12 @@ Page.create_content_type(
     TemplateContent, TEMPLATES=[("templatecontent_1.html", "template 1")]
 )
 Page.create_content_type(CategoriesContent)
-Page.create_content_type(SectionContent, TYPE_CHOICES=(("default", "Default"),))
+Page.create_content_type(
+    SectionContent,
+    TYPE_CHOICES=(("default", "Default"),),
+    # A callable taking only the HTML
+    cleanse=lambda html: html.strip(),
+)
 Page.register_request_processor(processors.etag_request_processor)
 Page.register_response_processor(processors.etag_response_processor)
 Page.register_response_processor(processors.debug_sql_queries_response_processor())

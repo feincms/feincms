@@ -103,7 +103,7 @@ class SectionContent(models.Model):
             except TypeError:
                 # Call the original callable, does not pass the rich richtext
                 # content instance along
-                self.richtext = self.cleanse.im_func(self.richtext)
+                self.richtext = self.cleanse.__func__(self.richtext)
 
         super().save(*args, **kwargs)
 

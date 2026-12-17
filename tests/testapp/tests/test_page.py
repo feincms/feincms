@@ -340,10 +340,12 @@ class PagesTestCase(TestCase):
             region="main",
             ordering=0,
             title="Section",
-            richtext="<p>Hi</p>",
+            richtext="  <p>Hi</p>  ",
         )
 
         page = Page.objects.get(pk=1)
+        # The cleanse callable ran
+        self.assertEqual(page.content.main[0].richtext, "<p>Hi</p>")
         self.assertEqual(
             [content.render() for content in page.content.main],
             [

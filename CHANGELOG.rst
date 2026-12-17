@@ -19,6 +19,8 @@ in this version.
   manager method removed in FeinCMS 1.4.
 - Pages with a ``SectionContent`` no longer crash with a ``TypeError`` when
   their content is rendered.
+- Saving a ``SectionContent`` whose ``cleanse`` callable only takes the HTML no
+  longer crashes with an ``AttributeError`` (a Python 2 leftover).
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~
