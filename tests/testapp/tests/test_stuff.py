@@ -10,11 +10,13 @@ import tempfile
 import time
 import zoneinfo
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
+from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django.utils.encoding import force_str
 from PIL import Image
@@ -22,6 +24,7 @@ from PIL import Image
 import feincms
 from feincms.extensions.datepublisher import granular_now
 from feincms.models import Region, Template
+from feincms.module.medialibrary.models import MediaFile
 from feincms.templatetags.feincms_thumbnail import CropscaleThumbnailer, Thumbnailer
 from feincms.utils import get_object, get_singleton, get_singleton_url, shorten_string
 from feincms.utils.tuple import AutoRenderTuple
@@ -226,3 +229,21 @@ class ThumbnailTest(TestCase):
             self.assertEqual(
                 (image.format, image.mode, image.size), ("JPEG", "RGB", (40, 40))
             )
+
+
+class MedialibraryOrphansTest(TestCase):
+    def test_orphans(self):
+        media_root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, media_root)
+        os.makedirs(os.path.join(media_root, "medialibrary", "dir"))
+        for name in ["used.txt", "dir/orphan.txt"]:
+            with open(os.path.join(media_root, "medialibrary", name), "w") as f:
+                f.write("content")
+        with override_settings(MEDIA_ROOT=media_root):
+            MediaFile.objects.create(file="medialibrary/used.txt")
+
+        for root in [media_root, media_root + "/", Path(media_root)]:
+            with self.subTest(root=root), override_settings(MEDIA_ROOT=root):
+                stdout = io.StringIO()
+                call_command("medialibrary_orphans", stdout=stdout)
+                self.assertEqual(stdout.getvalue(), "medialibrary/dir/orphan.txt\n")

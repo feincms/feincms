@@ -47,6 +47,9 @@ in this version.
 - The changedate extension's ``Last-Modified`` header is correct when
   ``TIME_ZONE`` isn't UTC; before, it was off by the time zone's UTC offset. Pages without
   a modification date no longer crash ``last_modified_response_processor``.
+- The ``medialibrary_orphans`` management command works with a ``MEDIA_ROOT``
+  which is a ``pathlib.Path`` or lacks a trailing slash; before, it crashed or
+  reported every file as orphaned.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~
