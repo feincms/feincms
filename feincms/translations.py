@@ -114,26 +114,30 @@ def lookup_translations(language_code=None):
         ).translations.model._default_manager.all()
 
         if instance_dict:
-            _process(candidates, instance_dict, lang_, "iexact")
+            _process(candidates, instance_dict, lang_, "iexact", lang_)
         if instance_dict:
-            _process(candidates, instance_dict, settings.LANGUAGE_CODE, "istartswith")
+            _process(
+                candidates, instance_dict, settings.LANGUAGE_CODE, "istartswith", lang_
+            )
         if instance_dict:
             for candidate in candidates.filter(parent__pk__in=instance_dict.keys()):
                 if candidate.parent_id in instance_dict:
-                    _found(instance_dict, candidate)
+                    _found(instance_dict, candidate, lang_)
 
         # No translations for the rest
         for instance in instance_dict.values():
             instance._cached_translation = None
 
-    def _found(instance_dict, candidate):
+    def _found(instance_dict, candidate, language):
+        # Cached under the requested language, also when falling back to
+        # another one, like get_translation() does
         parent = instance_dict[candidate.parent_id]
-        cache.set(parent.get_translation_cache_key(), candidate)
+        cache.set(parent.get_translation_cache_key(language), candidate)
         parent._cached_translation = candidate
         candidate.parent = parent
         del instance_dict[candidate.parent_id]
 
-    def _process(candidates, instance_dict, lang_, op_):
+    def _process(candidates, instance_dict, lang_, op_, language):
         candidates = candidates.filter(
             Q(parent__pk__in=instance_dict.keys()),
             Q(**{"language_code__" + op_: lang_})
@@ -143,7 +147,7 @@ def lookup_translations(language_code=None):
         for candidate in candidates:
             # The candidate's parent might already have a translation by now
             if candidate.parent_id in instance_dict:
-                _found(instance_dict, candidate)
+                _found(instance_dict, candidate, language)
 
     return _transform
 

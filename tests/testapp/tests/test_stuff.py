@@ -272,3 +272,23 @@ class ApplicationContentHeadersTest(TestCase):
         # The test settings use TIME_ZONE = "Europe/Zurich"
         self.assertEqual(response["Last-Modified"], "Fri, 02 Jan 2026 00:00:00 GMT")
         self.assertEqual(response["Expires"], "Sat, 03 Jan 2026 00:00:00 GMT")
+
+
+class LookupTranslationsTest(TestCase):
+    def test_explicit_language(self):
+        from django.core.cache import cache
+        from django.utils import translation
+
+        from feincms.translations import lookup_translations
+
+        mediafile = MediaFile.objects.create(file="somefile.jpg")
+        mediafile.translations.create(language_code="en", caption="English")
+        mediafile.translations.create(language_code="de", caption="Deutsch")
+        cache.clear()
+        self.addCleanup(cache.clear)
+
+        with translation.override("de"):
+            (mediafile,) = MediaFile.objects.transform(lookup_translations("en"))
+            self.assertEqual(mediafile.translation.caption, "English")
+            self.assertEqual(mediafile.get_translation("de").caption, "Deutsch")
+            self.assertEqual(mediafile.get_translation("en").caption, "English")

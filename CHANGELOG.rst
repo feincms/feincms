@@ -78,6 +78,9 @@ in this version.
   application contents are correct when ``TIME_ZONE`` isn't UTC; before, they
   were off by the time zone's UTC offset. Malformed values are ignored instead
   of crashing.
+- ``lookup_translations(language_code)`` caches the translations it finds under
+  the language it was asked for; before, it used the active language, so a
+  later ``get_translation()`` could return a translation in the wrong language.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~
