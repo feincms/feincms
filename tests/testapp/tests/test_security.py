@@ -207,6 +207,17 @@ class MediaLibraryZipImportTest(TestCase):
         with MediaFile.objects.get().file.open("rb") as f:
             self.assertEqual(f.read(), b"content")
 
+    def test_import_unslugifiable_name(self):
+        self.assertEqual(import_zipfile(None, True, self.zipfile("dir/中文.txt")), 1)
+        self.assertEqual(MediaFile.objects.get().file.name, "dir/file.txt")
+
+    def test_import_overwrite_duplicate_rows(self):
+        import_zipfile(None, True, self.zipfile("dir/a.txt"))
+        MediaFile.objects.create(file="dir/a.txt")
+
+        self.assertEqual(import_zipfile(None, True, self.zipfile("dir/a.txt")), 1)
+        self.assertEqual(MediaFile.objects.filter(file="dir/a.txt").count(), 2)
+
     def test_export(self):
         import_zipfile(None, False, self.zipfile("first.txt"))
         mediafile = MediaFile.objects.get()

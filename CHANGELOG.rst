@@ -50,6 +50,10 @@ in this version.
 - The ``medialibrary_orphans`` management command works with a ``MEDIA_ROOT``
   which is a ``pathlib.Path`` or lacks a trailing slash; before, it crashed or
   reported every file as orphaned.
+- The media library's ZIP import names files ``file.<ext>`` when nothing of
+  their name survives ``slugify()`` (e.g. ``中文.jpg``); before, they became
+  hidden files such as ``.jpg``. Overwriting no longer crashes when several
+  media files share the same file.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~

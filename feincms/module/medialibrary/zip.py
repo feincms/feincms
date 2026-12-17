@@ -166,7 +166,9 @@ def _import_entry(
         return False
 
     fname, ext = posixpath.splitext(bname)
-    target_fname = f"{slugify(fname)}{ext.lower()}"
+    # slugify() drops everything but ASCII letters and digits, which might
+    # leave nothing at all (e.g. "中文.jpg")
+    target_fname = f"{slugify(fname) or 'file'}{ext.lower()}"
     target_path = posixpath.join(_sanitized_dir(zi.filename), target_fname)
 
     # An entry without usable metadata (e.g. a file added to an export later
@@ -180,11 +182,10 @@ def _import_entry(
 
     mf = None
     if overwrite:
-        try:
-            mf = MediaFile.objects.get(file=target_path)
+        # The file field isn't unique
+        mf = MediaFile.objects.filter(file=target_path).first()
+        if mf is not None:
             mf.file.delete(save=False)
-        except MediaFile.DoesNotExist:
-            mf = None
 
     if mf is None:
         mf = MediaFile()
