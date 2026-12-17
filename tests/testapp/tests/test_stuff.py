@@ -162,3 +162,14 @@ class GetSingletonTest(TestCase):
             )
         self.assertEqual(len(logs.records), 2)
         self.assertIn("ImproperlyConfigured", logs.output[0])
+
+
+class TranslationInlineTest(TestCase):
+    def test_name(self):
+        from feincms.module.medialibrary.models import MediaFileTranslation
+        from feincms.translations import admin_translationinline
+
+        self.assertEqual(
+            admin_translationinline(MediaFileTranslation).__name__,
+            "MediaFileTranslationInline",
+        )

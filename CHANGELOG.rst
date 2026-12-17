@@ -33,6 +33,9 @@ in this version.
   nor copies the content of pages hidden from the user. Malformed values of
   ``translation_of`` and ``parent`` are ignored instead of crashing the add
   view.
+- Inlines created by ``admin_translationinline()`` are named after the
+  translation model, e.g. ``MediaFileTranslationInline``; before, all of them
+  were called ``ModelBaseInline``.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~
