@@ -6,7 +6,9 @@ from django.contrib.sites.models import Site
 from django.http import HttpResponse
 from django.template.defaultfilters import slugify
 from django.test import RequestFactory, TestCase
+from django.utils import translation
 
+from feincms import settings as feincms_settings
 from feincms.extensions.changedate import (
     dt_to_utc_timestamp,
     last_modified_response_processor,
@@ -71,6 +73,19 @@ class TranslationTestCase(TestCase):
 
         # TODO:  add request tests
         # with translation.override('de'):
+
+    def test_redirect_to_target_without_request(self):
+        Page.objects.update(active=True)
+        redirect = self.create_page(
+            "Redirect", active=True, redirect_to=self.page_en.get_absolute_url()
+        )
+        with mock.patch.object(
+            feincms_settings, "FEINCMS_FRONTEND_LANGUAGES", ["en", "de"]
+        ):
+            with translation.override("de"):
+                self.assertEqual(redirect.get_navigation_url(), "/testseite/")
+            with translation.override("en"):
+                self.assertEqual(redirect.get_navigation_url(), "/test-page/")
 
     def test_user_has_language_set_ignores_session(self):
         factory = RequestFactory()

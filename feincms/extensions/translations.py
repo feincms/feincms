@@ -201,7 +201,13 @@ class Extension(extensions.Extension):
                     # Not an offsite link http://bla/blubb
                     try:
                         page = cls.objects.page_for_path(target)
-                        language = get_current_language_code(request)
+                        # Without a request (e.g. in the navigation), use
+                        # the active language
+                        language = (
+                            get_current_language_code(request)
+                            if request is not None
+                            else translation.get_language()
+                        ) or PRIMARY_LANGUAGE
                         language = translation_allowed_language(language)
                         page = page.get_translation(language)
                         # Fall back to the original target if the

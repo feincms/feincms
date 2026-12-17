@@ -56,6 +56,10 @@ in this version.
   media files share the same file.
 - ``debug_sql_queries_response_processor`` labels the total query time with
   ``s`` instead of ``ms``; Django records it in seconds.
+- Navigations containing a page which redirects to another page no longer
+  crash with a ``TypeError`` when ``FEINCMS_FRONTEND_LANGUAGES`` is set. The
+  translations extension uses the active language to translate redirect
+  targets when there's no request.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~
