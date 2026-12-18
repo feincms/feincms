@@ -150,6 +150,9 @@ in this version.
 - ``feincms_nav`` with ``depth`` greater than 1 no longer shows the
   grandchildren of inactive pages; before, the children were hidden but their
   own children showed up.
+- With ``FEINCMS_TRANSLATION_POLICY = "EXPLICIT"``, ``?set_language=xx``
+  redirects to the same URL without the parameter; before, the redirect kept
+  it and redirected again, forever.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~

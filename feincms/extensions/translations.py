@@ -16,6 +16,7 @@ as Django's administration tool.
 
 # ------------------------------------------------------------------------
 import logging
+from urllib.parse import urlsplit, urlunsplit
 
 from django.conf import settings as django_settings
 from django.db import models
@@ -97,6 +98,13 @@ def translation_set_language(
             require_https=request.is_secure(),
         ):
             target = "/"
+        elif "set_language" in request.GET:
+            # Redirect without the parameter: with the EXPLICIT policy, it
+            # would set the language and redirect again, forever. The target
+            # is a path on this host here, so only its query changes.
+            query = request.GET.copy()
+            del query["set_language"]
+            target = urlunsplit(urlsplit(target)._replace(query=query.urlencode()))
         response = HttpResponseRedirect(target)
         response.set_cookie(str(LANGUAGE_COOKIE_NAME), select_language, samesite="Lax")
         return response

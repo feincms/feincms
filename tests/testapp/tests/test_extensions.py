@@ -15,6 +15,7 @@ from feincms.extensions.changedate import (
 )
 from feincms.extensions.translations import (
     translation_set_language,
+    translations_request_processor_explicit,
     user_has_language_set,
 )
 from feincms.module.page.models import BasePage, Page
@@ -121,6 +122,21 @@ class TranslationTestCase(TestCase):
         c_key = django_settings.LANGUAGE_COOKIE_NAME
         self.assertEqual(response.cookies[c_key].value, "en")
 
+    def test_explicit_set_language_redirects_once(self):
+        factory = RequestFactory()
+        c_key = django_settings.LANGUAGE_COOKIE_NAME
+        request = factory.get("/de/about/", {"set_language": "de", "x": 1})
+        response = translations_request_processor_explicit(self.page_de, request)
+        self.assertEqual(response["Location"], "/de/about/?x=1")
+        self.assertEqual(response.cookies[c_key].value, "de")
+
+        # The redirect target renders, instead of redirecting again
+        request = factory.get(response["Location"])
+        request.COOKIES[c_key] = "de"
+        self.assertIsNone(
+            translations_request_processor_explicit(self.page_de, request)
+        )
+
     def test_translation_set_language_redirects_to_same_host(self):
         # A server which decodes /%2Fevil.example/ passes //evil.example/ on
         factory = RequestFactory()
@@ -133,6 +149,20 @@ class TranslationTestCase(TestCase):
         ]:
             with self.subTest(path=path):
                 request = factory.get("/", {"x": 1}, PATH_INFO=path)
+                response = translation_set_language(request, "de")
+                self.assertEqual(response["Location"], location)
+
+        # Also when the set_language parameter is removed from the target
+        for path, location in [
+            ("//evil.example/about/", "/"),
+            ("///evil.example/", "/"),
+            ("/\\evil.example/", "/%5Cevil.example/?x=1"),
+            ("/de/about/", "/de/about/?x=1"),
+        ]:
+            with self.subTest(path=path, set_language=True):
+                request = factory.get(
+                    "/", {"set_language": "de", "x": 1}, PATH_INFO=path
+                )
                 response = translation_set_language(request, "de")
                 self.assertEqual(response["Location"], location)
 
