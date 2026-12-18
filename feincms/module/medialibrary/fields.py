@@ -31,6 +31,10 @@ class MediaFileForeignKeyRawIdWidget(ForeignKeyRawIdWidget):
                 .filter(**{key: value})
                 .first()
             )
+            if obj is None:
+                # Unknown id (e.g. typed into the field and shown again with a
+                # validation error): keep Django's empty label
+                return label, url
             label = format_html("&nbsp;<strong>{}</strong>", shorten_string(str(obj)))
             image = admin_thumbnail(obj)
 
@@ -42,7 +46,7 @@ class MediaFileForeignKeyRawIdWidget(ForeignKeyRawIdWidget):
                 )
 
             return label, url
-        except (ValueError, self.rel.model.DoesNotExist):
+        except ValueError:
             return label, url
 
 
