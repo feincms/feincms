@@ -10,6 +10,7 @@ import logging
 from django import forms
 from django.conf import settings
 from django.core.mail import EmailMessage
+from django.core.validators import RegexValidator
 from django.db import models
 from django.http import HttpResponseRedirect
 from django.template.loader import render_to_string
@@ -25,7 +26,12 @@ HONEYPOT = "website"
 class ContactForm(forms.Form):
     name = forms.CharField(label=_("name"))
     email = forms.EmailField(label=_("email"))
-    subject = forms.CharField(label=_("subject"))
+    # The subject becomes a mail header, which can't contain line breaks.
+    # Browsers don't put them into text inputs, so only bots send them.
+    subject = forms.CharField(
+        label=_("subject"),
+        validators=[RegexValidator(r"[\r\n]", inverse_match=True)],
+    )
 
     content = forms.CharField(widget=forms.Textarea, required=False, label=_("content"))
 

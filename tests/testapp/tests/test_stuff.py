@@ -354,6 +354,12 @@ class ContactFormContentTest(TestCase):
         self.assertIn("Message", message.body)
         self.assertNotIn("website", message.body)
 
+    def test_subject_with_newline(self):
+        content, response = self.post(subject="Hi\nBcc: victim@example.com")
+        self.assertIsNone(response)
+        self.assertEqual(mail.outbox, [])
+        self.assertIn("Enter a valid value.", content.render())
+
     def test_honeypot(self):
         _content, response = self.post(website="http://spam.example.com")
         self.assertEqual(response["Location"], "?_cf_thanks=1")

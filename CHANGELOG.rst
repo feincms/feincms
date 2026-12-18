@@ -167,6 +167,8 @@ in this version.
   is integrated on several pages but none of them is in the active language;
   it uses the first one as intended. Since v26.10.1 it crashed with a
   ``StopIteration``.
+- ``ContactForm`` rejects subjects with line breaks with a validation error;
+  before, sending the mail failed with a server error (``BadHeaderError``).
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~
