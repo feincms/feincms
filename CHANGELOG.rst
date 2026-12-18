@@ -161,6 +161,8 @@ in this version.
   Django's ``{% url %}``. ``reverse()`` leaves ``'`` and ``&`` in arguments
   alone, so an argument containing ``'`` could break out of a single-quoted
   attribute or a JavaScript string.
+- ``feincms_render_region_appcontent`` outputs the application's HTML;
+  before, it was escaped and shown as text.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~

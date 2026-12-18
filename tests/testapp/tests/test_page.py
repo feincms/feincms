@@ -16,14 +16,15 @@ from django.db import models
 from django.http import Http404, HttpResponseBadRequest
 from django.template import TemplateDoesNotExist
 from django.template.defaultfilters import slugify
-from django.test import TestCase
+from django.test import RequestFactory, TestCase
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.encoding import force_str
+from django.utils.safestring import mark_safe
 from mptt.exceptions import InvalidMove
 
 from feincms import settings as feincms_settings
-from feincms.content.application.models import app_reverse
+from feincms.content.application.models import ApplicationContent, app_reverse
 from feincms.contents import RawContent
 from feincms.context_processors import add_page_if_missing
 from feincms.models import ContentProxy
@@ -2121,4 +2122,23 @@ class PagesTestCase(TestCase):
                 "x'y",
             ),
             f"{prefix}args_test/x&#x27;y/b/",
+        )
+
+    def test_47_render_region_appcontent_html(self):
+        page = self.create_page(active=True)
+        page.applicationcontent_set.create(
+            region="main", ordering=0, urlconf_path="testapp.applicationcontent_urls"
+        )
+        # What ApplicationContent.process() stores for the application's HTML
+        (content,) = page.content.all_of_type(ApplicationContent)
+        content.rendered_result = mark_safe("<b>x</b>")
+
+        self.assertEqual(
+            template.Template(
+                "{% load applicationcontent_tags %}"
+                '{% feincms_render_region_appcontent page "main" request %}'
+            ).render(
+                template.Context({"page": page, "request": RequestFactory().get("/")})
+            ),
+            "<b>x</b>",
         )

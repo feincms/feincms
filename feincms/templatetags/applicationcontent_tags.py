@@ -3,6 +3,7 @@ from django.template import TemplateSyntaxError
 from django.template.defaulttags import kwarg_re
 from django.urls import NoReverseMatch
 from django.utils.html import conditional_escape
+from django.utils.safestring import mark_safe
 
 from feincms.content.application.models import (
     ApplicationContent,
@@ -35,10 +36,14 @@ def feincms_render_region_appcontent(page, region, request):
             {% feincms_render_region_appcontent feincms_page "main" request %}
         {% endif %}
     """
-    return "".join(
-        _render_content(content, request=request)
-        for content in page.content.all_of_type(ApplicationContent)
-        if content.region == region
+    # Like feincms_render_region: joining the safe strings would return a
+    # plain string, which simple_tag escapes
+    return mark_safe(
+        "".join(
+            _render_content(content, request=request)
+            for content in page.content.all_of_type(ApplicationContent)
+            if content.region == region
+        )
     )
 
 
