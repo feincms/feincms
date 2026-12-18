@@ -10,6 +10,7 @@ import logging
 from django import forms
 from django.conf import settings
 from django.core.mail import EmailMessage
+from django.core.validators import RegexValidator
 from django.db import models
 from django.http import HttpResponseRedirect
 from django.template.loader import render_to_string
@@ -25,7 +26,12 @@ HONEYPOT = "website"
 class ContactForm(forms.Form):
     name = forms.CharField(label=_("name"))
     email = forms.EmailField(label=_("email"))
-    subject = forms.CharField(label=_("subject"))
+    # The subject becomes a mail header, which can't contain line breaks.
+    # Browsers don't put them into text inputs, so only bots send them.
+    subject = forms.CharField(
+        label=_("subject"),
+        validators=[RegexValidator(r"[\r\n]", inverse_match=True)],
+    )
 
     content = forms.CharField(widget=forms.Textarea, required=False, label=_("content"))
 
@@ -80,9 +86,13 @@ class ContactFormContent(models.Model):
                     return HttpResponseRedirect("?_cf_thanks=1")
         else:
             initial = {"subject": self.subject}
-            if request.user.is_authenticated:
-                initial["email"] = request.user.email
-                initial["name"] = request.user.get_full_name()
+            user = request.user
+            if user.is_authenticated:
+                # Custom user models don't have to provide get_full_name() or
+                # a field called email
+                initial["email"] = getattr(user, user.get_email_field_name(), "")
+                if hasattr(user, "get_full_name"):
+                    initial["name"] = user.get_full_name()
 
             form = self.form(initial=initial)
 

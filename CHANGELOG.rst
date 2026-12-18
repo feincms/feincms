@@ -167,6 +167,15 @@ in this version.
   is integrated on several pages but none of them is in the active language;
   it uses the first one as intended. Since v26.10.1 it crashed with a
   ``StopIteration``.
+- ``ContactForm`` rejects subjects with line breaks with a validation error;
+  before, sending the mail failed with a server error (``BadHeaderError``).
+- The contact form's plain text mail no longer HTML-escapes what visitors
+  entered (``O&#x27;Brien &lt;…&gt;``). Projects with their own
+  ``content/contactform/email.txt`` should wrap it in
+  ``{% autoescape off %}``.
+- The contact form no longer crashes for logged-in users of custom user
+  models without ``get_full_name()`` or a field called ``email``; it uses
+  ``EMAIL_FIELD`` for the initial email address.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~
