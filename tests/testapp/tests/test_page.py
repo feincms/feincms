@@ -1708,3 +1708,73 @@ class PagesTestCase(TestCase):
         response = self.client.get(page.get_absolute_url())
         self.assertContains(response, "TemplateContent_1")
         self.assertContains(response, "#42#")
+
+    def change_page_through_admin(self, page, **kwargs):
+        # Without inline forms: their parent ids would have to match the page
+        no_inlines = {
+            f"{prefix}-TOTAL_FORMS": 0
+            for prefix in (
+                "rawcontent_set",
+                "mediafilecontent_set",
+                "templatecontent_set",
+                "applicationcontent_set",
+            )
+        }
+        return self.create_page_through_admincontent(page, **no_inlines, **kwargs)
+
+    def test_42_move_page_updates_cached_url(self):
+        p1 = self.create_page("p1")
+        p2 = self.create_page("p2")
+        child = self.create_page("c", parent=p1)
+        grandchild = self.create_page("g", parent=child)
+
+        # django-mptt refreshes the tree fields before moving the node, which
+        # restored the old _cached_url
+        child = Page.objects.get(pk=child.pk)
+        child.parent = p2
+        child.save()
+
+        child.refresh_from_db()
+        grandchild.refresh_from_db()
+        self.assertEqual(child._cached_url, "/p2/c/")
+        self.assertEqual(grandchild._cached_url, "/p2/c/g/")
+
+        # Moving it through the admin works the same way
+        self.login()
+        self.assertEqual(
+            self.change_page_through_admin(child, parent=p1.pk).status_code,
+            302,
+        )
+        child.refresh_from_db()
+        grandchild.refresh_from_db()
+        self.assertEqual(child._cached_url, "/p1/c/")
+        self.assertEqual(grandchild._cached_url, "/p1/c/g/")
+
+    def test_43_cached_url_with_update_fields(self):
+        p1 = self.create_page("p1")
+        child = self.create_page("c", parent=p1)
+        grandchild = self.create_page("g", parent=child)
+
+        child.slug = "cc"
+        child.save(update_fields=["slug"])
+
+        child.refresh_from_db()
+        grandchild.refresh_from_db()
+        self.assertEqual(child._cached_url, "/p1/cc/")
+        self.assertEqual(grandchild._cached_url, "/p1/cc/g/")
+
+    def test_44_cached_url_clash_with_new_parent(self):
+        a = self.create_page("a", active=True)
+        b = self.create_page("b", active=True)
+        moved = self.create_page("s", parent=a, active=True)
+        self.create_page("s", parent=b, active=True)
+
+        # The URL check uses the parent the page is moved to
+        self.login()
+        self.assertContains(
+            self.change_page_through_admin(moved, parent=b.pk, active=True),
+            "already taken by",
+        )
+        moved.refresh_from_db()
+        self.assertEqual(moved.parent, a)
+        self.assertEqual(moved._cached_url, "/a/s/")

@@ -191,12 +191,14 @@ class PageAdminForm(MPTTAdminForm):
 
             return cleaned_data
 
-        if current_id:
-            # We are editing an existing page
+        if "parent" in cleaned_data:
+            # The parent the page is about to get, not the stored one
+            parent = cleaned_data["parent"]
+        elif current_id:
+            # The form doesn't include the parent field
             parent = self.page_manager.get(pk=current_id).parent
         else:
-            # The user tries to create a new page
-            parent = cleaned_data["parent"]
+            parent = None
 
         if parent:
             new_url = "{}{}/".format(parent._cached_url, cleaned_data["slug"])
