@@ -989,6 +989,19 @@ class PagesTestCase(TestCase):
             data, ("1,2,3,4,6,7,8,10,11,12,13,14,15,16,18",), "Original navigation"
         )
 
+        # Disabling a toplevel page also hides its grandchildren
+        Page.objects.filter(pk=12).update(active=False)
+        data = (
+            template.Template(tmpl)
+            .render(template.Context({"feincms_page": p}))
+            .strip(),
+        )
+        self.assertEqual(
+            data,
+            ("1,2,3,4,6,7,8,10,11",),
+            "Navigation after disabling toplevel page",
+        )
+
     def test_18_default_render_method(self):
         """
         Test the default render() behavior of selecting render_<region> methods

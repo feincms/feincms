@@ -13,6 +13,9 @@ Next version
   no longer runs an extra query per page.
 - The page form checks whether the URL is taken under the parent the page is
   moved to; before, it checked the current parent.
+- ``feincms_nav`` with ``depth`` greater than 1 no longer shows the
+  grandchildren of inactive pages; before, the children were hidden but their
+  own children showed up.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~
