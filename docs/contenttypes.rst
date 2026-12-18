@@ -433,9 +433,8 @@ Additional arguments for :func:`~feincms.models.Base.create_content_type`:
 
 * ``cleanse``:
 
-  Either the dotted python path to a function or a function itself which
-  accepts a HTML string and returns a cleansed version of it. A library which
-  is often used for this purpose is
+  A function which accepts a HTML string and returns a cleansed version of
+  it. A library which is often used for this purpose is
   `feincms-cleanse <https://pypi.python.org/pypi/feincms-cleanse>`_.
 
 

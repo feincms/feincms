@@ -15,8 +15,8 @@ class RichTextContent(models.Model):
     If you are using TinyMCE 4.x then ``FEINCMS_RICHTEXT_INIT_TEMPLATE``
     needs to be set to ``admin/content/richtext/init_tinymce4.html``.
 
-    Optionally runs the HTML code through HTML cleaners if you specify
-    ``cleanse=True`` when calling ``create_content_type``.
+    Optionally runs the HTML code through a cleanser if you pass a function as
+    ``cleanse`` when calling ``create_content_type``.
     """
 
     feincms_item_editor_context_processors = (
