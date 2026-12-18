@@ -258,7 +258,7 @@ class PagesTestCase(TestCase):
         self.client.post(
             "/admin/page/page/",
             {
-                "__cmd": "move_node",
+                "cmd": "move_node",
                 "position": "last-child",
                 "cut_item": "1",
                 "pasted_on": "5",
@@ -282,7 +282,7 @@ class PagesTestCase(TestCase):
         def move(**data):
             return self.client.post(
                 "/admin/page/page/",
-                {"__cmd": "move_node", **data},
+                {"cmd": "move_node", **data},
                 headers={"x-requested-with": "XMLHttpRequest"},
             )
 
@@ -309,13 +309,11 @@ class PagesTestCase(TestCase):
             self.assertContains(response, "FAIL")
             self.assertIsNone(Page.objects.get(pk=2).parent)
 
-        self.assertEqual(
-            move(position="last-child", cut_item="1", pasted_on="42").status_code,
-            400,
+        self.assertContains(
+            move(position="last-child", cut_item="1", pasted_on="42"), "FAIL"
         )
-        self.assertEqual(
-            move(position="last-child", cut_item="abc", pasted_on="1").status_code,
-            400,
+        self.assertContains(
+            move(position="last-child", cut_item="abc", pasted_on="1"), "FAIL"
         )
         self.assertContains(move(position="up", cut_item="1", pasted_on="3"), "FAIL")
 
@@ -426,7 +424,7 @@ class PagesTestCase(TestCase):
         def move(**data):
             return self.client.post(
                 "/admin/page/page/",
-                {"__cmd": "move_node", **data},
+                {"cmd": "move_node", **data},
                 headers={"x-requested-with": "XMLHttpRequest"},
             )
 
@@ -441,6 +439,28 @@ class PagesTestCase(TestCase):
         response = move(position="left", cut_item=second.pk, pasted_on=below.pk)
         self.assertContains(response, "OK")
 
+    def test_06_tree_editor_changelist(self):
+        self.create_default_page_set()
+        self.login()
+
+        from feincms.module.page.modeladmins import PageAdmin
+
+        has_change_permission = PageAdmin.has_change_permission
+
+        def deny_page1(self, request, obj=None):
+            if obj is not None and obj.pk == 1:
+                return False
+            return has_change_permission(self, request, obj)
+
+        with mock.patch.object(PageAdmin, "has_change_permission", deny_page1):
+            response = self.client.get("/admin/page/page/")
+
+        self.assertContains(response, "mptt/draggable-admin.js")
+        self.assertContains(response, "feincms/tree_editor.js")
+        self.assertContains(response, 'class="drag-handle"', 1)
+        self.assertContains(response, '<div class="tree-node" data-pk="1"')
+        self.assertContains(response, 'class="tree-item not-editable"', 1)
+
     def test_07_tree_editor_toggle_boolean(self):
         self.create_default_page_set()
 
@@ -450,7 +470,7 @@ class PagesTestCase(TestCase):
         self.assertContains(
             self.client.post(
                 "/admin/page/page/",
-                {"__cmd": "toggle_boolean", "item_id": 1, "attr": "in_navigation"},
+                {"cmd": "toggle_boolean", "item_id": 1, "attr": "in_navigation"},
                 headers={"x-requested-with": "XMLHttpRequest"},
             ),
             r"checked=\"checked\"",
@@ -459,18 +479,25 @@ class PagesTestCase(TestCase):
         self.assertNotContains(
             self.client.post(
                 "/admin/page/page/",
-                {"__cmd": "toggle_boolean", "item_id": 1, "attr": "in_navigation"},
+                {"cmd": "toggle_boolean", "item_id": 1, "attr": "in_navigation"},
                 headers={"x-requested-with": "XMLHttpRequest"},
             ),
             'checked="checked"',
         )
         self.assertEqual(Page.objects.get(pk=1).in_navigation, False)
 
+        # The parameter used to be called __cmd
+        self.client.post(
+            "/admin/page/page/",
+            {"__cmd": "toggle_boolean", "item_id": 1, "attr": "in_navigation"},
+        )
+        self.assertEqual(Page.objects.get(pk=1).in_navigation, True)
+
         self.assertTrue(
             isinstance(
                 self.client.post(
                     "/admin/page/page/",
-                    {"__cmd": "toggle_boolean", "item_id": 1, "attr": "notexists"},
+                    {"cmd": "toggle_boolean", "item_id": 1, "attr": "notexists"},
                     headers={"x-requested-with": "XMLHttpRequest"},
                 ),
                 HttpResponseBadRequest,
@@ -482,7 +509,7 @@ class PagesTestCase(TestCase):
         self.assertContains(
             self.client.post(
                 "/admin/page/page/",
-                {"__cmd": "notexists"},
+                {"cmd": "notexists"},
                 headers={"x-requested-with": "XMLHttpRequest"},
             ),
             "Oops. AJAX request not understood.",
