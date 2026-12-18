@@ -31,6 +31,10 @@ in this version.
     django-mptt.
   - The tree editor template doesn't load ``feincms.jQuery`` and
     ``js.cookie.js`` anymore.
+- ``FEINCMS_FRONTEND_LANGUAGES`` accepts language codes with a region, such
+  as ``pt-br``, and three-letter codes; before, only the first two letters
+  were compared, so pages in those languages redirected to themselves
+  endlessly.
 - The media library's ZIP import skips translations whose language code is
   missing, not a string or too long, like other incomplete metadata; before,
   ``"lang": null`` aborted the import with a server error.

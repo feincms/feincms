@@ -51,11 +51,17 @@ def user_has_language_set(request: HttpRequest) -> bool:
 
 # ------------------------------------------------------------------------
 def translation_allowed_language(select_language: str) -> str:
-    "Check for feincms specific set of allowed front end languages."
-    if settings.FEINCMS_FRONTEND_LANGUAGES:
-        language = select_language[:2]
-        if language not in settings.FEINCMS_FRONTEND_LANGUAGES:
-            select_language = PRIMARY_LANGUAGE
+    """
+    Check for feincms specific set of allowed front end languages. A language
+    is allowed if it or its generic language is listed (``pt`` allows
+    ``pt-br``).
+    """
+    allowed = settings.FEINCMS_FRONTEND_LANGUAGES
+    if allowed and not (
+        select_language in allowed
+        or select_language.split("-", maxsplit=1)[0] in allowed
+    ):
+        select_language = PRIMARY_LANGUAGE
 
     return select_language
 

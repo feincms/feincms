@@ -14,8 +14,10 @@ from feincms.extensions.changedate import (
     last_modified_response_processor,
 )
 from feincms.extensions.translations import (
+    translation_allowed_language,
     translation_set_language,
     translations_request_processor_explicit,
+    translations_request_processor_standard,
     user_has_language_set,
 )
 from feincms.module.page.models import BasePage, Page
@@ -87,6 +89,37 @@ class TranslationTestCase(TestCase):
                 self.assertEqual(redirect.get_navigation_url(), "/testseite/")
             with translation.override("en"):
                 self.assertEqual(redirect.get_navigation_url(), "/test-page/")
+
+    def test_translation_allowed_language(self):
+        with mock.patch.object(
+            feincms_settings, "FEINCMS_FRONTEND_LANGUAGES", ["de", "pt-br", "ast"]
+        ):
+            self.assertEqual(translation_allowed_language("pt-br"), "pt-br")
+            self.assertEqual(translation_allowed_language("ast"), "ast")
+            # The generic language allows its variants, not the other way round
+            self.assertEqual(translation_allowed_language("de-ch"), "de-ch")
+            self.assertEqual(translation_allowed_language("pt"), "en")
+            self.assertEqual(translation_allowed_language("fr"), "en")
+
+    def test_allowed_regional_language_redirects_once(self):
+        page = Page(language="pt-br")
+        with mock.patch.object(
+            feincms_settings, "FEINCMS_FRONTEND_LANGUAGES", ["en", "pt-br"]
+        ):
+            with translation.override("en"):
+                response = translations_request_processor_standard(
+                    page, RequestFactory().get("/x/")
+                )
+            # Before, the cookie was set to the primary language, and the
+            # next request redirected again
+            c_key = django_settings.LANGUAGE_COOKIE_NAME
+            self.assertEqual(response.cookies[c_key].value, "pt-br")
+            with translation.override("pt-br"):
+                self.assertIsNone(
+                    translations_request_processor_standard(
+                        page, RequestFactory().get("/x/")
+                    )
+                )
 
     def test_user_has_language_set_ignores_session(self):
         factory = RequestFactory()
