@@ -31,6 +31,9 @@ in this version.
     django-mptt.
   - The tree editor template doesn't load ``feincms.jQuery`` and
     ``js.cookie.js`` anymore.
+- The media library's ZIP export no longer fails with a server error for
+  files modified before 1980 or after 2107; their entries get the nearest
+  timestamp ZIP can store.
 - ``FEINCMS_FRONTEND_LANGUAGES`` accepts language codes with a region, such
   as ``pt-br``, and three-letter codes; before, only the first two letters
   were compared, so pages in those languages redirected to themselves

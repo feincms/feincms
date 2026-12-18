@@ -279,6 +279,9 @@ def import_zipfile(
 EXPORT_DIR = "feincms_exports"
 EXPORT_MAX_AGE = timedelta(days=1)
 
+ZIP_MIN_DATE_TIME = (1980, 1, 1, 0, 0, 0)
+ZIP_MAX_DATE_TIME = (2107, 12, 31, 23, 59, 58)
+
 
 def export_zipfile(site, queryset):
     """
@@ -372,11 +375,21 @@ def _write_export(zip_file, queryset):
         )
 
         zip_info = zipfile.ZipInfo(
-            filename=mf.file.name, date_time=_modified_time(mf).timetuple()[:6]
+            filename=mf.file.name, date_time=_zip_date_time(_modified_time(mf))
         )
         zip_info.comment = info.encode()
         with mf.file.open("rb") as src, zip_file.open(zip_info, "w") as dest:
             shutil.copyfileobj(src, dest)
+
+
+def _zip_date_time(dt):
+    """
+    Return the date and time for a ZIP entry, clamped to the range ZIP can
+    store (1980 to 2107). ``ZipInfo`` raises for earlier years, writing it for
+    later ones; ``strict_timestamps=False`` only applies to
+    ``ZipInfo.from_file()``, so clamp like it does.
+    """
+    return max(ZIP_MIN_DATE_TIME, min(dt.timetuple()[:6], ZIP_MAX_DATE_TIME))
 
 
 def _modified_time(mf):
