@@ -1762,3 +1762,19 @@ class PagesTestCase(TestCase):
         grandchild.refresh_from_db()
         self.assertEqual(child._cached_url, "/p1/cc/")
         self.assertEqual(grandchild._cached_url, "/p1/cc/g/")
+
+    def test_44_cached_url_clash_with_new_parent(self):
+        a = self.create_page("a", active=True)
+        b = self.create_page("b", active=True)
+        moved = self.create_page("s", parent=a, active=True)
+        self.create_page("s", parent=b, active=True)
+
+        # The URL check uses the parent the page is moved to
+        self.login()
+        self.assertContains(
+            self.change_page_through_admin(moved, parent=b.pk, active=True),
+            "already taken by",
+        )
+        moved.refresh_from_db()
+        self.assertEqual(moved.parent, a)
+        self.assertEqual(moved._cached_url, "/a/s/")
