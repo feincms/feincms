@@ -157,6 +157,10 @@ in this version.
   unknown media file id is entered; the form shows the validation error again.
 - Saving a new media file whose file can't be read logs the error again;
   before, the log message itself crashed with a ``ValueError``.
+- **Security:** ``{% app_reverse %}`` HTML-escapes the URL it outputs, like
+  Django's ``{% url %}``. ``reverse()`` leaves ``'`` and ``&`` in arguments
+  alone, so an argument containing ``'`` could break out of a single-quoted
+  attribute or a JavaScript string.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~

@@ -2092,3 +2092,33 @@ class PagesTestCase(TestCase):
                     ),
                     "Select a valid choice",
                 )
+
+    def test_46_app_reverse_escapes(self):
+        page = self.create_page(active=True)
+        page.applicationcontent_set.create(
+            region="main", ordering=0, urlconf_path="testapp.applicationcontent_urls"
+        )
+        prefix = page.get_absolute_url()
+
+        def render(source, term):
+            return template.Template(
+                "{% load applicationcontent_tags %}" + source
+            ).render(template.Context({"term": term}))
+
+        tag = '{% app_reverse "ac_args_test" "testapp.applicationcontent_urls" term "b" %}'
+        # reverse() percent-encodes "<> but leaves ' alone
+        self.assertEqual(render(tag, "x'y"), f"{prefix}args_test/x&#x27;y/b/")
+        self.assertEqual(render(tag, "plain"), f"{prefix}args_test/plain/b/")
+        self.assertEqual(
+            render("{% autoescape off %}" + tag + "{% endautoescape %}", "x'y"),
+            f"{prefix}args_test/x'y/b/",
+        )
+        # The variable is escaped where it is output
+        self.assertEqual(
+            render(
+                '{% app_reverse "ac_args_test" "testapp.applicationcontent_urls"'
+                ' term "b" as url %}{{ url }}',
+                "x'y",
+            ),
+            f"{prefix}args_test/x&#x27;y/b/",
+        )

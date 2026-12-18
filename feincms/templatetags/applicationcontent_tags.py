@@ -2,6 +2,7 @@ from django import template
 from django.template import TemplateSyntaxError
 from django.template.defaulttags import kwarg_re
 from django.urls import NoReverseMatch
+from django.utils.html import conditional_escape
 
 from feincms.content.application.models import (
     ApplicationContent,
@@ -81,8 +82,8 @@ class AppReverseNode(template.Node):
         if self.asvar:
             context[self.asvar] = url
             return ""
-        else:
-            return url
+        # reverse() leaves ' and & alone; escape them like Django's {% url %}
+        return conditional_escape(url) if context.autoescape else url
 
 
 @register.tag
