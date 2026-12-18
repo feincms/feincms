@@ -153,6 +153,10 @@ in this version.
 - With ``FEINCMS_TRANSLATION_POLICY = "EXPLICIT"``, ``?set_language=xx``
   redirects to the same URL without the parameter; before, the redirect kept
   it and redirected again, forever.
+- Content blocks with a media file no longer crash the admin form when an
+  unknown media file id is entered; the form shows the validation error again.
+- Saving a new media file whose file can't be read logs the error again;
+  before, the log message itself crashed with a ``ValueError``.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~

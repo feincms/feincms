@@ -235,6 +235,15 @@ class ThumbnailTest(TestCase):
             )
 
 
+class MediaFileSaveTest(TestCase):
+    def test_missing_file(self):
+        # Logging the error used str(self), which fails before the row is saved
+        with self.assertLogs("feincms.medialibrary", "ERROR") as logs:
+            mediafile = MediaFile.objects.create(file="medialibrary/missing.jpg")
+        self.assertIsNotNone(mediafile.pk)
+        self.assertIn("medialibrary/missing.jpg", logs.output[0])
+
+
 class MedialibraryOrphansTest(TestCase):
     def test_orphans(self):
         media_root = tempfile.mkdtemp()

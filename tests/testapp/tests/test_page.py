@@ -2076,3 +2076,19 @@ class PagesTestCase(TestCase):
         moved.refresh_from_db()
         self.assertEqual(moved.parent, a)
         self.assertEqual(moved._cached_url, "/a/s/")
+
+    def test_45_unknown_mediafile_in_raw_id_field(self):
+        self.create_default_page_set()
+        page = Page.objects.get(pk=1)
+
+        # The form is shown again with the error instead of crashing in the
+        # media file widget
+        self.login()
+        for value in ("999", "abc"):
+            with self.subTest(value=value):
+                self.assertContains(
+                    self.create_page_through_admincontent(
+                        page, **{"mediafilecontent_set-0-mediafile": value}
+                    ),
+                    "Select a valid choice",
+                )
