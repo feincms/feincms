@@ -31,6 +31,10 @@ in this version.
     django-mptt.
   - The tree editor template doesn't load ``feincms.jQuery`` and
     ``js.cookie.js`` anymore.
+- Saving or deleting a translation (e.g. a media file caption) purges the
+  cached translations of all languages in ``LANGUAGES``; before, languages
+  which fell back to another translation, or whose translation was deleted,
+  kept the old one until the cache expired.
 - The media library's ZIP export no longer fails with a server error for
   files modified before 1980 or after 2107; their entries get the nearest
   timestamp ZIP can store.

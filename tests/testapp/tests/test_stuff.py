@@ -23,6 +23,7 @@ from django.core.mail import EmailMessage
 from django.core.management import call_command
 from django.http import HttpResponse
 from django.test import RequestFactory, TestCase, override_settings
+from django.utils import translation
 from django.utils.encoding import force_str
 from PIL import Image
 
@@ -305,6 +306,40 @@ class LookupTranslationsTest(TestCase):
             self.assertEqual(mediafile.translation.caption, "English")
             self.assertEqual(mediafile.get_translation("de").caption, "Deutsch")
             self.assertEqual(mediafile.get_translation("en").caption, "English")
+
+
+class TranslationCacheTest(TestCase):
+    def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self.mediafile = MediaFile.objects.create(file="somefile.jpg")
+        self.en = self.mediafile.translations.create(
+            language_code="en", caption="English"
+        )
+
+    def caption(self, language):
+        # A fresh instance, as in the next request
+        return MediaFile.objects.get().get_translation(language).caption
+
+    def test_purge_fallback(self):
+        self.assertEqual(self.caption("de"), "English")  # cached for "de"
+
+        self.en.caption = "Changed"
+        with translation.override("en"):
+            self.en.save()
+
+        self.assertEqual(self.caption("de"), "Changed")
+
+    def test_purge_deleted_translation(self):
+        de = self.mediafile.translations.create(language_code="de", caption="Deutsch")
+        self.assertEqual(self.caption("de"), "Deutsch")  # cached for "de"
+
+        with translation.override("en"):
+            de.delete()
+
+        self.assertEqual(self.caption("de"), "English")
 
 
 class MatchModelStringTest(TestCase):
