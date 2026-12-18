@@ -55,6 +55,7 @@ Configuration
 There isn't much left to do apart from adding a few entries to
 ``INSTALLED_APPS``. Most commonly you'll want to add::
 
+    content_editor,
     feincms,
     mptt,
     feincms.module.page,
@@ -69,6 +70,10 @@ command.
 If your website is multi-language you have to define ``LANGUAGES`` in the
 settings_.
 
+``content_editor`` is required by FeinCMS' item editor, which is built on
+django-content-editor_. Django's system checks report an error
+(``feincms.E001``) when it is missing.
+
 Please note that the ``feincms`` module will not create or need any database
 tables, but you need to put it into ``INSTALLED_APPS`` because otherwise the
 templates in ``feincms/templates/`` will not be found by the template loader.
@@ -80,3 +85,4 @@ proceed to :ref:`page` to find out how you can get the page module
 up and running.
 
 .. _settings: https://docs.djangoproject.com/en/dev/ref/settings/#languages
+.. _django-content-editor: https://django-content-editor.readthedocs.io/

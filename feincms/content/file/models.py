@@ -16,6 +16,8 @@ class FileContent(models.Model):
     # You should probably use
     # `feincms.module.medialibrary.contents.MediaFileContent` instead.
 
+    feincms_item_editor_icon = "attach_file"
+
     title = models.CharField(max_length=200)
     file = models.FileField(
         _("file"),

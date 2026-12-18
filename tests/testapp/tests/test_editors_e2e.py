@@ -54,6 +54,27 @@ if PLAYWRIGHT_AVAILABLE:
         page.mouse.move(target_x, target_y, steps=10)
         page.mouse.up()
 
+    # Native drag and drop is unreliable in headless Chromium, dispatch the
+    # events like django-content-editor's own tests do
+    _DRAG_AFTER = """([source, target]) => {
+        const rect = document.querySelector(target).getBoundingClientRect()
+        const machine = document.querySelector(".order-machine")
+        const handle = document.querySelector(`${source} > h3`)
+        const dataTransfer = new DataTransfer()
+        for (const [type, el, y] of [
+            ["dragstart", handle, rect.top],
+            ["dragenter", machine, rect.bottom - 3],
+            ["dragover", machine, rect.bottom - 3],
+            ["drop", machine, rect.bottom - 3],
+            ["dragend", handle, rect.top],
+        ]) {
+            el.dispatchEvent(new DragEvent(type, {
+                bubbles: true, cancelable: true, dataTransfer,
+                clientX: rect.left + 20, clientY: y,
+            }))
+        }
+    }"""
+
     @pytest.mark.django_db
     @pytest.mark.e2e
     def test_item_editor(admin_page, live_server):
@@ -61,31 +82,58 @@ if PLAYWRIGHT_AVAILABLE:
         test_page = Page.objects.create(
             title="Test Page", slug="test-page", template_key="base"
         )
-        test_page.rawcontent_set.create(region="main", ordering=0, text="first")
-        test_page.rawcontent_set.create(region="main", ordering=1, text="second")
+        test_page.rawcontent_set.create(region="main", ordering=10, text="first")
+        test_page.rawcontent_set.create(region="main", ordering=20, text="second")
 
-        page.goto(f"{live_server.url}/admin/page/page/{test_page.pk}/change/")
-        page.wait_for_load_state("load")
-        items = page.locator("#main_body .order-machine fieldset.order-item")
-        expect(items).to_have_count(2)
-
-        # Add a content block through the select of the main region
-        page.locator("#main_body select[name=order-machine-add-select]").select_option(
-            "rawcontent"
+        # Rich text editors hook into these handlers
+        page.add_init_script(
+            """
+            window.calls = []
+            document.addEventListener("DOMContentLoaded", () => {
+              // Not on about:blank
+              if (!window.contentblock_init_handlers) return
+              contentblock_init_handlers.push(() => calls.push("init"))
+              contentblock_move_handlers.richify.push((item) => {
+                calls.push(`richify ${item[0].id}`)
+              })
+            })
+            """
         )
-        expect(items).to_have_count(3)
-        items.nth(2).locator("textarea").fill("third")
+        page.goto(f"{live_server.url}/admin/page/page/{test_page.pk}/change/")
+        page.wait_for_selector(".order-machine")
+        expect(page.locator(".order-machine .inline-related:visible")).to_have_count(2)
+        page.wait_for_function("window.calls.includes('init')")
+        assert "richify rawcontent_set-0" in page.evaluate("window.calls")
 
-        # Drag "second" above "first" (jQuery UI sortable)
-        first = items.nth(0).bounding_box()
-        drag(page, items.nth(1).locator(".handle"), first["x"] + 20, first["y"] + 2)
-        expect(items.nth(0).locator("textarea")).to_have_value("second")
+        # Add a content block through the plugin buttons
+        page.locator(".order-machine-insert-target").first.click()
+        page.locator(".plugin-button:has-text('Raw content')").click()
+        page.locator("#rawcontent_set-2 textarea").fill("new")
+        assert "richify rawcontent_set-2" in page.evaluate("window.calls")
+
+        # The sequence which used to break FeinCMS' formsets: add two blocks,
+        # move one of them, delete the other one, save
+        page.evaluate("ContentEditor.addContent('rawcontent_set')")
+        page.evaluate("ContentEditor.addContent('rawcontent_set')")
+        page.locator("#rawcontent_set-3 textarea").fill("deleted")
+        page.locator("#rawcontent_set-4 textarea").fill("moved")
+        page.evaluate(_DRAG_AFTER, ["#rawcontent_set-4", "#rawcontent_set-0"])
+        page.locator("#rawcontent_set-3 .inline-deletelink").click()
+
+        # Move "second" after "moved"
+        page.evaluate(_DRAG_AFTER, ["#rawcontent_set-1", "#rawcontent_set-3"])
 
         page.click("input[name=_continue]")
         expect(page.locator(".messagelist .success")).to_be_visible()
         assert [
-            content.text for content in test_page.rawcontent_set.order_by("ordering")
-        ] == ["second", "first", "third"]
+            (content.text, content.region)
+            for content in test_page.rawcontent_set.order_by("ordering")
+        ] == [
+            ("first", "main"),
+            ("moved", "main"),
+            ("second", "main"),
+            ("new", "main"),
+        ]
 
     @pytest.mark.django_db
     @pytest.mark.e2e

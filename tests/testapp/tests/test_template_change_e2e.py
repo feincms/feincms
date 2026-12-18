@@ -100,7 +100,7 @@ if PLAYWRIGHT_AVAILABLE:
         # Verify that the item editor JavaScript is loaded, otherwise this
         # test doesn't test anything. FeinCMS doesn't define a global jQuery.
         assert page.evaluate("typeof feincms.jQuery") == "function"
-        assert page.evaluate("typeof template_regions") == "object"
+        assert page.locator("#feincms-item-editor-context").count() == 1
 
         # Find the template key input - could be either select or radio buttons
         template_inputs = page.locator('input[name="template_key"]').count()

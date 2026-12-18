@@ -17,6 +17,8 @@ class VideoContent(models.Model):
     You should probably use feincms-oembed.
     """
 
+    feincms_item_editor_icon = "movie"
+
     PORTALS = (
         (
             "youtube",

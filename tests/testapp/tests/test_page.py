@@ -2,7 +2,9 @@
 # ------------------------------------------------------------------------
 
 
+import json
 import os
+import re
 from datetime import datetime, timedelta
 from unittest import mock
 
@@ -1573,6 +1575,54 @@ class PagesTestCase(TestCase):
         app_ct.save()
         response = self.client.get(reverse("admin:page_page_change", args=(page1.id,)))
         self.assertContains(response, "val42")
+
+    def test_item_editor_checks_content_editor_installed(self):
+        page_admin = admin.site._registry[Page]
+        self.assertEqual(page_admin.check(), [])
+        with mock.patch(
+            "feincms.admin.item_editor.apps.is_installed", return_value=False
+        ):
+            errors = page_admin.check()
+        self.assertEqual([error.id for error in errors], ["feincms.E001"])
+
+    def test_item_editor_content_editor(self):
+        self.create_default_page_set()
+        self.login()
+        response = self.client.get(reverse("admin:page_page_change", args=(1,)))
+
+        def json_script(id):
+            return json.loads(
+                re.search(
+                    rf'<script id="{id}" type="application/json">(.*?)</script>',
+                    response.content.decode(),
+                    re.DOTALL,
+                ).group(1)
+            )
+
+        context = json_script("content-editor-context")
+        self.assertEqual(
+            [region["key"] for region in context["regions"]], ["main", "sidebar"]
+        )
+        plugins = {plugin["model"]: plugin for plugin in context["plugins"]}
+        for content_type in Page._feincms_content_types:
+            # Regions the content type was registered for
+            self.assertEqual(
+                set(plugins[content_type._meta.label_lower]["regions"]),
+                {
+                    region.key
+                    for region in Page._feincms_all_regions
+                    if content_type in region._content_types
+                },
+            )
+        self.assertIn("code", plugins["page.rawcontent"]["button"])
+
+        self.assertEqual(
+            json_script("feincms-item-editor-context")["templateRegions"]["base"],
+            ["main", "sidebar"],
+        )
+        self.assertNotContains(response, "FEINCMS_CONTENT")
+        # Collapsed fieldsets are shown as tabs
+        self.assertContains(response, "tabbed")
 
     def test_26_page_form_initial(self):
         self.create_default_page_set()
