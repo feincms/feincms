@@ -193,7 +193,8 @@ class MediaFileBase(models.Model, ExtensionsMixin, TranslatedObjectMixin):
             try:
                 self.file_size = self.file.size
             except (OSError, ValueError) as e:
-                logger.error(f"Unable to read file size for {self}: {e}")
+                # Not {self}: its translation lookup fails on unsaved rows
+                logger.error(f"Unable to read file size for {self.file.name}: {e}")
 
         super().save(*args, **kwargs)
 
