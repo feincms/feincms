@@ -12,22 +12,28 @@ document.addEventListener("click", async (event) => {
   body.append("item_id", input.dataset.inplaceId)
   body.append("attr", attr)
 
-  const response = await fetch(".", {
-    method: "POST",
-    body,
-    headers: {
-      "X-CSRFToken": document.querySelector("input[name=csrfmiddlewaretoken]")
-        .value,
-      "X-Requested-With": "XMLHttpRequest",
-    },
-  })
-  if (!response.ok) {
-    window.alert(`Unable to toggle ${attr}: ${await response.text()}`)
+  let cells
+  try {
+    const response = await fetch(".", {
+      method: "POST",
+      body,
+      headers: {
+        "X-CSRFToken": document.querySelector("input[name=csrfmiddlewaretoken]")
+          .value,
+        "X-Requested-With": "XMLHttpRequest",
+      },
+    })
+    if (!response.ok) throw new Error(await response.text())
+    cells = await response.json()
+  } catch (error) {
+    // Undo the click, the value hasn't been saved
+    input.checked = !input.checked
+    window.alert(`Unable to toggle ${attr}: ${error.message}`)
     return
   }
 
   const template = document.createElement("template")
-  for (const html of await response.json()) {
+  for (const html of cells) {
     template.innerHTML = html
     const cell = template.content.firstElementChild
     document.getElementById(cell.id)?.replaceWith(cell)

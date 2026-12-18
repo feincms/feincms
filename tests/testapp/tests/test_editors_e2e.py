@@ -105,6 +105,17 @@ if PLAYWRIGHT_AVAILABLE:
         first.refresh_from_db()
         assert first.in_navigation
 
+        # Failed requests are reported and the checkbox is reset
+        page.route("**/admin/page/page/", lambda route: route.abort())
+        checkbox = page.locator(f"#wrap_in_navigation_{second.pk} input")
+        expect(checkbox).not_to_be_checked()
+        with page.expect_event("dialog") as dialog_info:
+            checkbox.click()
+        assert "Unable to toggle in_navigation" in dialog_info.value.message
+        dialog_info.value.dismiss()
+        expect(checkbox).not_to_be_checked()
+        page.unroute("**/admin/page/page/")
+
         def row(page_):
             return page.locator(f'.tree-node[data-pk="{page_.pk}"]').locator(
                 "xpath=ancestor::tr"
