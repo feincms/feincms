@@ -317,6 +317,35 @@ class PagesTestCase(TestCase):
         )
         self.assertContains(move(position="up", cut_item="1", pasted_on="3"), "FAIL")
 
+    def test_tree_editor_list_display(self):
+        from feincms.admin.tree_editor import TreeEditor
+        from testapp.models import Category as TreeCategory
+
+        def list_display(*columns):
+            attrs = {"list_display": columns} if columns else {}
+            cls = type("CategoryAdmin", (TreeEditor,), attrs)
+            return cls(TreeCategory, admin.site).list_display
+
+        # django-mptt's default
+        self.assertEqual(list_display(), ["tree_actions", "indented_short_title"])
+        # django-mptt's title is replaced in place, extension columns are kept
+        self.assertEqual(
+            list_display("tree_actions", "indented_title", "language", "active"),
+            ["tree_actions", "indented_short_title", "language", "active"],
+        )
+        self.assertEqual(
+            list_display("__str__", "language"),
+            ["tree_actions", "indented_short_title", "language"],
+        )
+        self.assertEqual(
+            list_display("action_checkbox", "__str__", "language"),
+            ["action_checkbox", "tree_actions", "indented_short_title", "language"],
+        )
+        self.assertEqual(
+            list_display("language", "indented_short_title", "indented_title"),
+            ["language", "tree_actions", "indented_short_title"],
+        )
+
     def test_best_match_for_path_below_inactive_page(self):
         root = self.create_page("Root", override_url="/", active=True)
         a = self.create_page("a", parent=root, active=False)

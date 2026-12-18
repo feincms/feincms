@@ -189,18 +189,21 @@ class TreeEditor(ExtensionModelAdmin, DraggableMPTTAdmin):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
-        self.list_display = list(self.list_display)
-        for column in ("tree_actions", "indented_title"):
-            if column in self.list_display:
-                self.list_display.remove(column)
-
-        if "indented_short_title" not in self.list_display:
-            if self.list_display and self.list_display[0] != "action_checkbox":
-                self.list_display[0] = "indented_short_title"
-            else:
-                self.list_display.insert(
-                    1 if self.list_display else 0, "indented_short_title"
-                )
+        self.list_display = [
+            column for column in self.list_display if column != "tree_actions"
+        ]
+        if "indented_short_title" in self.list_display:
+            if "indented_title" in self.list_display:
+                self.list_display.remove("indented_title")
+        elif "indented_title" in self.list_display:
+            # django-mptt's default title column
+            self.list_display[self.list_display.index("indented_title")] = (
+                "indented_short_title"
+            )
+        else:
+            # Replace the first data column (usually "__str__")
+            index = 1 if self.list_display[:1] == ["action_checkbox"] else 0
+            self.list_display[index : index + 1] = ["indented_short_title"]
         self.list_display.insert(
             self.list_display.index("indented_short_title"), "tree_actions"
         )
@@ -455,9 +458,7 @@ class TreeEditor(ExtensionModelAdmin, DraggableMPTTAdmin):
         # Ensure that model save methods have been run (required to update
         # Page._cached_url values, might also be helpful for other models
         # inheriting MPTTModel)
-        for item in self.model._default_manager.filter(
-            pk__in=(cut_item.pk, pasted_on.pk)
-        ):
+        for item in self.model._default_manager.filter(pk__in=(cut_item.pk, pasted_on.pk)):
             item.save()
 
     def _actions_column(self, instance):
