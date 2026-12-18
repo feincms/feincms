@@ -118,14 +118,19 @@ def _apply_metadata(
     """
 
     found_metadata = False
+    max_length = MediaFileTranslation._meta.get_field("language_code").max_length
     translations = entry_info.get("translations")
     for tr in translations if isinstance(translations, list) else []:
-        # Skip incomplete translations; if none is left, the caller falls back
-        # to a caption derived from the file name.
-        if not isinstance(tr, dict) or "lang" not in tr or "caption" not in tr:
+        # Skip incomplete translations and those whose language code doesn't
+        # fit the column; if none is left, the caller falls back to a caption
+        # derived from the file name.
+        if not isinstance(tr, dict) or "caption" not in tr:
+            continue
+        lang = tr.get("lang")
+        if not isinstance(lang, str) or not 0 < len(lang) <= max_length:
             continue
         mt, _mt_created = MediaFileTranslation.objects.get_or_create(
-            parent=mf, language_code=tr["lang"]
+            parent=mf, language_code=lang
         )
         # The columns are NOT NULL
         mt.caption = tr["caption"] or ""

@@ -350,6 +350,10 @@ class MediaLibraryZipImportTest(TestCase):
             {
                 "no_lang.txt": {"translations": [{"caption": "Caption"}]},
                 "no_caption.txt": {"translations": [{"lang": "en"}]},
+                "null_lang.txt": {"translations": [{"lang": None, "caption": "C"}]},
+                "empty_lang.txt": {"translations": [{"lang": "", "caption": "C"}]},
+                "number_lang.txt": {"translations": [{"lang": 5, "caption": "C"}]},
+                "long_lang.txt": {"translations": [{"lang": "x" * 11, "caption": "C"}]},
                 "null_caption.txt": {"translations": [{"lang": "en", "caption": None}]},
                 "mixed.txt": {
                     "translations": [
@@ -362,9 +366,13 @@ class MediaLibraryZipImportTest(TestCase):
             }
         )
 
-        self.assertEqual(import_zipfile(None, False, buf), 5)
+        self.assertEqual(import_zipfile(None, False, buf), 9)
         self.assertEqual(self.caption("no_lang.txt"), "no lang")
         self.assertEqual(self.caption("no_caption.txt"), "no caption")
+        self.assertEqual(self.caption("null_lang.txt"), "null lang")
+        self.assertEqual(self.caption("empty_lang.txt"), "empty lang")
+        self.assertEqual(self.caption("number_lang.txt"), "number lang")
+        self.assertEqual(self.caption("long_lang.txt"), "long lang")
         self.assertEqual(self.caption("null_caption.txt"), "")
         self.assertEqual(self.captions("mixed.txt"), [("de", "Deutsch")])
         self.assertEqual(self.caption("not_a_list.txt"), "not a list")

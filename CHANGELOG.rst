@@ -31,6 +31,9 @@ in this version.
     django-mptt.
   - The tree editor template doesn't load ``feincms.jQuery`` and
     ``js.cookie.js`` anymore.
+- The media library's ZIP import skips translations whose language code is
+  missing, not a string or too long, like other incomplete metadata; before,
+  ``"lang": null`` aborted the import with a server error.
 - ``add_page_if_missing`` and ``render_to_response_best_match`` use the
   page model set by ``FEINCMS_DEFAULT_PAGE_MODEL``; before, they always used
   ``page.Page``.
