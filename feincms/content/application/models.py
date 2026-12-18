@@ -464,14 +464,20 @@ class ApplicationContent(models.Model):
         if len(contents) > 1:
             try:
                 current = short_language_code(get_language())
-                return next(
-                    content
-                    for content in contents
-                    if short_language_code(content.parent.language) == current
+                # The default matters: without a content in the current
+                # language, fall back to the first one below
+                match = next(
+                    (
+                        content
+                        for content in contents
+                        if short_language_code(content.parent.language) == current
+                    ),
+                    None,
                 )
-
-            except (AttributeError, IndexError):
-                pass
+            except AttributeError:
+                match = None
+            if match is not None:
+                return match
 
         try:
             return contents[0]

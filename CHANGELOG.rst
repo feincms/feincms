@@ -157,6 +157,16 @@ in this version.
   unknown media file id is entered; the form shows the validation error again.
 - Saving a new media file whose file can't be read logs the error again;
   before, the log message itself crashed with a ``ValueError``.
+- **Security:** ``{% app_reverse %}`` HTML-escapes the URL it outputs, like
+  Django's ``{% url %}``. ``reverse()`` leaves ``'`` and ``&`` in arguments
+  alone, so an argument containing ``'`` could break out of a single-quoted
+  attribute or a JavaScript string.
+- ``feincms_render_region_appcontent`` outputs the application's HTML;
+  before, it was escaped and shown as text.
+- ``app_reverse`` (and ``{% app_reverse %}``) works again when an application
+  is integrated on several pages but none of them is in the active language;
+  it uses the first one as intended. Since v26.10.1 it crashed with a
+  ``StopIteration``.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~

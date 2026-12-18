@@ -12,18 +12,20 @@ from django.contrib import admin
 from django.contrib.auth.models import AnonymousUser, User
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.sites.models import Site
+from django.core.cache import cache
 from django.db import models
 from django.http import Http404, HttpResponseBadRequest
 from django.template import TemplateDoesNotExist
 from django.template.defaultfilters import slugify
-from django.test import TestCase
+from django.test import RequestFactory, TestCase
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 from django.utils.encoding import force_str
+from django.utils.safestring import mark_safe
 from mptt.exceptions import InvalidMove
 
 from feincms import settings as feincms_settings
-from feincms.content.application.models import app_reverse
+from feincms.content.application.models import ApplicationContent, app_reverse
 from feincms.contents import RawContent
 from feincms.context_processors import add_page_if_missing
 from feincms.models import ContentProxy
@@ -2092,3 +2094,73 @@ class PagesTestCase(TestCase):
                     ),
                     "Select a valid choice",
                 )
+
+    def test_46_app_reverse_escapes(self):
+        page = self.create_page(active=True)
+        page.applicationcontent_set.create(
+            region="main", ordering=0, urlconf_path="testapp.applicationcontent_urls"
+        )
+        prefix = page.get_absolute_url()
+
+        def render(source, term):
+            return template.Template(
+                "{% load applicationcontent_tags %}" + source
+            ).render(template.Context({"term": term}))
+
+        tag = '{% app_reverse "ac_args_test" "testapp.applicationcontent_urls" term "b" %}'
+        # reverse() percent-encodes "<> but leaves ' alone
+        self.assertEqual(render(tag, "x'y"), f"{prefix}args_test/x&#x27;y/b/")
+        self.assertEqual(render(tag, "plain"), f"{prefix}args_test/plain/b/")
+        self.assertEqual(
+            render("{% autoescape off %}" + tag + "{% endautoescape %}", "x'y"),
+            f"{prefix}args_test/x'y/b/",
+        )
+        # The variable is escaped where it is output
+        self.assertEqual(
+            render(
+                '{% app_reverse "ac_args_test" "testapp.applicationcontent_urls"'
+                ' term "b" as url %}{{ url }}',
+                "x'y",
+            ),
+            f"{prefix}args_test/x&#x27;y/b/",
+        )
+
+    def test_47_render_region_appcontent_html(self):
+        page = self.create_page(active=True)
+        page.applicationcontent_set.create(
+            region="main", ordering=0, urlconf_path="testapp.applicationcontent_urls"
+        )
+        # What ApplicationContent.process() stores for the application's HTML
+        (content,) = page.content.all_of_type(ApplicationContent)
+        content.rendered_result = mark_safe("<b>x</b>")
+
+        self.assertEqual(
+            template.Template(
+                "{% load applicationcontent_tags %}"
+                '{% feincms_render_region_appcontent page "main" request %}'
+            ).render(
+                template.Context({"page": page, "request": RequestFactory().get("/")})
+            ),
+            "<b>x</b>",
+        )
+
+    def test_48_app_reverse_without_page_in_active_language(self):
+        pages = [
+            self.create_page(title, active=True, language="de")
+            for title in ("Erste", "Zweite")
+        ]
+        for page in pages:
+            page.applicationcontent_set.create(
+                region="main",
+                ordering=0,
+                urlconf_path="testapp.applicationcontent_urls",
+            )
+        cache.clear()
+        self.addCleanup(cache.clear)
+
+        # No application page in the active language: the first one is used
+        with translation.override("en"):
+            self.assertEqual(
+                app_reverse("ac_module_root", "testapp.applicationcontent_urls"),
+                pages[0].get_absolute_url(),
+            )
