@@ -278,7 +278,11 @@ class Extension(extensions.Extension):
 
         @monkeypatch_method(cls)
         def get_translation(self, language):
-            return self.original_translation.translations.get(language=language)
+            original = self.original_translation
+            # The original isn't among its own translations
+            if original.language == language:
+                return original
+            return original.translations.get(language=language)
 
     def handle_modeladmin(self, modeladmin):
         extensions.prefetch_modeladmin_get_queryset(

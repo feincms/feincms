@@ -121,6 +121,21 @@ class TranslationTestCase(TestCase):
                     )
                 )
 
+    def test_get_translation_of_original_language(self):
+        self.assertEqual(self.page_de.get_translation("en"), self.page_en)
+        self.assertEqual(self.page_en.get_translation("en"), self.page_en)
+        self.assertEqual(self.page_en.get_translation("de"), self.page_de)
+
+    def test_redirect_to_translated_target(self):
+        Page.objects.update(active=True)
+        redirect = self.create_page(
+            "Redirect", active=True, redirect_to=self.page_de.get_absolute_url()
+        )
+        with translation.override("en"):
+            self.assertEqual(redirect.get_navigation_url(), "/test-page/")
+        with translation.override("de"):
+            self.assertEqual(redirect.get_navigation_url(), "/testseite/")
+
     def test_user_has_language_set_ignores_session(self):
         factory = RequestFactory()
         request = factory.get(self.page_en.get_navigation_url())

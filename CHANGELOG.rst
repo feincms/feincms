@@ -31,6 +31,9 @@ in this version.
     django-mptt.
   - The tree editor template doesn't load ``feincms.jQuery`` and
     ``js.cookie.js`` anymore.
+- ``Page.get_translation()`` returns the original for the original's
+  language instead of raising ``DoesNotExist``, so redirect pages pointing to
+  a translation lead to the original in the primary language.
 - Saving or deleting a translation (e.g. a media file caption) purges the
   cached translations of all languages in ``LANGUAGES``; before, languages
   which fell back to another translation, or whose translation was deleted,
