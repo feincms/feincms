@@ -346,6 +346,36 @@ class PagesTestCase(TestCase):
             ["language", "tree_actions", "indented_short_title"],
         )
 
+    def test_tree_editor_move_saves_pages_hidden_by_default_manager(self):
+        p1 = self.create_page("p1")
+        p2 = self.create_page("p2")
+        child = self.create_page("c", parent=p1)
+
+        class HidingManager(type(Page.objects)):
+            def get_queryset(self):
+                return super().get_queryset().exclude(pk__in=[child.pk, p2.pk])
+
+        manager = HidingManager()
+        manager.model = Page
+        saved = []
+        save = Page.save
+
+        def record_save(page, *args, **kwargs):
+            saved.append(page.pk)
+            return save(page, *args, **kwargs)
+
+        model_admin = admin.site._registry[Page]
+        with (
+            mock.patch.object(Page._meta, "default_manager", manager),
+            mock.patch.object(Page, "save", record_save),
+        ):
+            model_admin.move_node(None, child, p2, "last-child")
+
+        # django-mptt saves the moved page, the tree editor saves both again
+        self.assertEqual(sorted(saved), sorted([child.pk, child.pk, p2.pk]))
+        child.refresh_from_db()
+        self.assertEqual(child._cached_url, "/p2/c/")
+
     def test_best_match_for_path_below_inactive_page(self):
         root = self.create_page("Root", override_url="/", active=True)
         a = self.create_page("a", parent=root, active=False)

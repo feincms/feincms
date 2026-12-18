@@ -457,8 +457,9 @@ class TreeEditor(ExtensionModelAdmin, DraggableMPTTAdmin):
 
         # Ensure that model save methods have been run (required to update
         # Page._cached_url values, might also be helpful for other models
-        # inheriting MPTTModel)
-        for item in self.model._default_manager.filter(pk__in=(cut_item.pk, pasted_on.pk)):
+        # inheriting MPTTModel). Reload them through the base manager, the
+        # default manager may hide nodes the admin shows.
+        for item in self.model._base_manager.filter(pk__in=(cut_item.pk, pasted_on.pk)):
             item.save()
 
     def _actions_column(self, instance):
