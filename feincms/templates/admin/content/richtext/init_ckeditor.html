@@ -2,7 +2,9 @@
 
 <style type="text/css">
     span.cke_skin_kama { border: none !important; }
-    div[id*='cke_id_'], span[id*='cke_id_'] { margin-left: 170px; }
+    /* The editor's baseline is the bottom of its iframe, the label would
+     * line up with it in baseline aligned form rows */
+    .cke { align-self: start; }
 </style>
 
 <script type="text/javascript">
