@@ -163,6 +163,10 @@ in this version.
   attribute or a JavaScript string.
 - ``feincms_render_region_appcontent`` outputs the application's HTML;
   before, it was escaped and shown as text.
+- ``app_reverse`` (and ``{% app_reverse %}``) works again when an application
+  is integrated on several pages but none of them is in the active language;
+  it uses the first one as intended. Since v26.10.1 it crashed with a
+  ``StopIteration``.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~

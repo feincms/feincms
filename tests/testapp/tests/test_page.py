@@ -12,13 +12,14 @@ from django.contrib import admin
 from django.contrib.auth.models import AnonymousUser, User
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.sites.models import Site
+from django.core.cache import cache
 from django.db import models
 from django.http import Http404, HttpResponseBadRequest
 from django.template import TemplateDoesNotExist
 from django.template.defaultfilters import slugify
 from django.test import RequestFactory, TestCase
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 from django.utils.encoding import force_str
 from django.utils.safestring import mark_safe
 from mptt.exceptions import InvalidMove
@@ -2142,3 +2143,24 @@ class PagesTestCase(TestCase):
             ),
             "<b>x</b>",
         )
+
+    def test_48_app_reverse_without_page_in_active_language(self):
+        pages = [
+            self.create_page(title, active=True, language="de")
+            for title in ("Erste", "Zweite")
+        ]
+        for page in pages:
+            page.applicationcontent_set.create(
+                region="main",
+                ordering=0,
+                urlconf_path="testapp.applicationcontent_urls",
+            )
+        cache.clear()
+        self.addCleanup(cache.clear)
+
+        # No application page in the active language: the first one is used
+        with translation.override("en"):
+            self.assertEqual(
+                app_reverse("ac_module_root", "testapp.applicationcontent_urls"),
+                pages[0].get_absolute_url(),
+            )
