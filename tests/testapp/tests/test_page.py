@@ -32,13 +32,26 @@ from feincms.models import ContentProxy
 from feincms.module.medialibrary.models import Category, MediaFile
 from feincms.module.page.extensions.navigation import PagePretender
 from feincms.module.page.models import Page
+from feincms.shortcuts import render_to_response_best_match
 from feincms.templatetags import feincms_page_tags
 from feincms.translations import short_language_code
+from feincms.utils import copy_model_instance
 
 from .test_stuff import Empty
 
 
 # ------------------------------------------------------------------------
+class CustomPage(Page):
+    """
+    Stand-in for a project's own page model (``FEINCMS_DEFAULT_PAGE_MODEL``).
+    A proxy model, so it needs neither a table nor a migration.
+    """
+
+    class Meta:
+        app_label = "testapp"
+        proxy = True
+
+
 class PagesTestCase(TestCase):
     def setUp(self):
         u = User(username="test", is_active=True, is_staff=True, is_superuser=True)
@@ -402,8 +415,6 @@ class PagesTestCase(TestCase):
             )
 
     def test_render_to_response_best_match(self):
-        from feincms.shortcuts import render_to_response_best_match
-
         self.create_default_page_set()
         Page.objects.update(active=True)
         request = Empty()
@@ -1416,6 +1427,55 @@ class PagesTestCase(TestCase):
         page2.copy_content_from(page)
         self.assertEqual(len(page2.content.main), 1)
 
+    def test_21_copy_content_is_atomic(self):
+        self.create_default_page_set()
+        page = Page.objects.get(pk=1)
+        RawContentType = Page.content_type_for(RawContent)
+        for ordering in range(2):
+            RawContentType.objects.create(
+                parent=page, region="main", ordering=ordering, text="text"
+            )
+
+        # The first content block is copied, the second one fails
+        def fail_second(content, **kwargs):
+            if fail_second.calls:
+                raise RuntimeError("copy failed")
+            fail_second.calls += 1
+            return copy_model_instance(content, **kwargs)
+
+        fail_second.calls = 0
+
+        page2 = Page.objects.get(pk=2)
+        with (
+            mock.patch("feincms.models.copy_model_instance", fail_second),
+            self.assertRaises(RuntimeError),
+        ):
+            page2.copy_content_from(page)
+
+        self.assertEqual(fail_second.calls, 1)
+        self.assertFalse(RawContentType.objects.filter(parent=page2).exists())
+
+    def test_21_replace_content_is_atomic(self):
+        self.create_default_page_set()
+        page = Page.objects.get(pk=1)
+        self.login()
+        self.create_page_through_admincontent(page)
+
+        page2 = Page.objects.get(pk=2)
+        Page.content_type_for(RawContent).objects.create(
+            parent=page2, region="main", ordering=0, text="old"
+        )
+        with (
+            mock.patch.object(
+                page2, "copy_content_from", side_effect=RuntimeError("copy failed")
+            ),
+            self.assertRaises(RuntimeError),
+        ):
+            page2.replace_content_with(page)
+
+        page2 = Page.objects.get(pk=2)
+        self.assertEqual([c.text for c in page2.content.main], ["old"])
+
     def test_23_navigation_extension(self):
         self.create_default_page_set()
 
@@ -1790,6 +1850,32 @@ class PagesTestCase(TestCase):
 
         ctx = add_page_if_missing(request)
         self.assertEqual(ctx["feincms_page"], request._feincms_page)
+
+    def test_30_custom_page_model(self):
+        self.create_default_page_set()
+        Page.objects.update(active=True)
+
+        def request():
+            request = Empty()
+            request.path_info = "/test-page/test-child-page/abcdef/"
+            return request
+
+        with mock.patch.object(
+            feincms_settings, "FEINCMS_DEFAULT_PAGE_MODEL", "testapp.CustomPage"
+        ):
+            ctx = add_page_if_missing(request())
+            with mock.patch("feincms.shortcuts.render") as render:
+                render_to_response_best_match(request(), "fragment.html")
+
+            with mock.patch.object(
+                CustomPage.objects,
+                "for_request",
+                side_effect=CustomPage.DoesNotExist,
+            ):
+                self.assertEqual(add_page_if_missing(request()), {})
+
+        self.assertIs(type(ctx["feincms_page"]), CustomPage)
+        self.assertIs(type(render.call_args.args[2]["feincms_page"]), CustomPage)
 
     def test_31_sites_framework_associating_with_single_site(self):
         self.login()

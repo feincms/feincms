@@ -7,12 +7,11 @@ import sys
 import traceback
 
 from django import template
-from django.apps import apps
 from django.conf import settings
 from django.http import HttpRequest
 
-from feincms import settings as feincms_settings
 from feincms.module.page.extensions.navigation import PagePretender
+from feincms.utils import get_page_model
 from feincms.utils.templatetags import (
     SimpleAssignmentNodeWithVarAndArgs,
     do_simple_assignment_node_with_var_and_args_helper,
@@ -22,10 +21,6 @@ from feincms.utils.templatetags import (
 logger = logging.getLogger("feincms.templatetags.page")
 
 register = template.Library()
-
-
-def _get_page_model():
-    return apps.get_model(*feincms_settings.FEINCMS_DEFAULT_PAGE_MODEL.split("."))
 
 
 # ------------------------------------------------------------------------
@@ -42,7 +37,7 @@ def feincms_nav(context, feincms_page, level=1, depth=1, group=None):
     Saves a list of pages into the given context variable.
     """
 
-    page_class = _get_page_model()
+    page_class = get_page_model()
 
     if not feincms_page:
         return []
@@ -455,7 +450,7 @@ def siblings_along_path_to(page_list, page2):
                 # Happens when we sit on a page outside the navigation tree so
                 # fake an active root page to avoid a get_ancestors() db call
                 # which would only give us a non-navigation root page anyway.
-                page_class = _get_page_model()
+                page_class = get_page_model()
 
                 p = page_class(
                     title="dummy", tree_id=-1, parent_id=None, in_navigation=False

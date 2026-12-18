@@ -120,6 +120,15 @@ def shorten_string(str, max_length=50, ellipsis=" … "):
 
 
 # ------------------------------------------------------------------------
+def get_page_model():
+    """
+    Return the page model configured with ``FEINCMS_DEFAULT_PAGE_MODEL``.
+    """
+
+    return apps.get_model(*settings.FEINCMS_DEFAULT_PAGE_MODEL.split("."))
+
+
+# ------------------------------------------------------------------------
 def get_singleton(template_key, cls=None, raise_exception=True):
     cls = cls or settings.FEINCMS_DEFAULT_PAGE_MODEL
     try:

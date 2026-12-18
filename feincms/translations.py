@@ -254,9 +254,16 @@ class TranslatedObjectMixin:
         return self.translation.get_absolute_url()
 
     def purge_translation_cache(self):
-        cache.delete(self.get_translation_cache_key())
-        for lang in self.available_translations:
-            cache.delete(self.get_translation_cache_key(lang))
+        # get_translation() caches per requested language, also when it falls
+        # back to another language or finds none, so purging the languages
+        # with a translation isn't enough. Requests only activate languages
+        # from LANGUAGES; the other two catch codes used outside of those.
+        languages = {
+            None,  # the active language
+            *(code for code, _name in settings.LANGUAGES),
+            *self.available_translations,
+        }
+        cache.delete_many([self.get_translation_cache_key(lang) for lang in languages])
 
         try:
             del self._cached_translation

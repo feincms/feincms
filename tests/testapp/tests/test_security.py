@@ -263,6 +263,31 @@ class MediaLibraryZipImportTest(TestCase):
             self.assertEqual(z.read(mediafile.file.name), b"content")
             self.assertEqual(json.loads(z.comment)["categories"][0]["slug"], "category")
 
+    def test_export_clamps_timestamps(self):
+        import_zipfile(None, False, self.zipfile("old.txt", "future.txt"))
+        for name, timestamp in [
+            ("old.txt", 1),  # 1970
+            ("future.txt", 7258118400),  # 2200
+        ]:
+            path = default_storage.path(
+                MediaFile.objects.get(file__endswith=name).file.name
+            )
+            os.utime(path, (timestamp, timestamp))
+
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            _write_export(z, MediaFile.objects.order_by("file"))
+
+        buf.seek(0)
+        with zipfile.ZipFile(buf) as z:
+            self.assertEqual(
+                [(zi.filename.rsplit("/", 1)[-1], zi.date_time) for zi in z.infolist()],
+                [
+                    ("future.txt", (2107, 12, 31, 23, 59, 58)),
+                    ("old.txt", (1980, 1, 1, 0, 0, 0)),
+                ],
+            )
+
     def test_export_deletes_old_exports(self):
         import_zipfile(None, False, self.zipfile("first.txt"))
         site = Site.objects.get_current()
@@ -350,6 +375,10 @@ class MediaLibraryZipImportTest(TestCase):
             {
                 "no_lang.txt": {"translations": [{"caption": "Caption"}]},
                 "no_caption.txt": {"translations": [{"lang": "en"}]},
+                "null_lang.txt": {"translations": [{"lang": None, "caption": "C"}]},
+                "empty_lang.txt": {"translations": [{"lang": "", "caption": "C"}]},
+                "number_lang.txt": {"translations": [{"lang": 5, "caption": "C"}]},
+                "long_lang.txt": {"translations": [{"lang": "x" * 11, "caption": "C"}]},
                 "null_caption.txt": {"translations": [{"lang": "en", "caption": None}]},
                 "mixed.txt": {
                     "translations": [
@@ -362,9 +391,13 @@ class MediaLibraryZipImportTest(TestCase):
             }
         )
 
-        self.assertEqual(import_zipfile(None, False, buf), 5)
+        self.assertEqual(import_zipfile(None, False, buf), 9)
         self.assertEqual(self.caption("no_lang.txt"), "no lang")
         self.assertEqual(self.caption("no_caption.txt"), "no caption")
+        self.assertEqual(self.caption("null_lang.txt"), "null lang")
+        self.assertEqual(self.caption("empty_lang.txt"), "empty lang")
+        self.assertEqual(self.caption("number_lang.txt"), "number lang")
+        self.assertEqual(self.caption("long_lang.txt"), "long lang")
         self.assertEqual(self.caption("null_caption.txt"), "")
         self.assertEqual(self.captions("mixed.txt"), [("de", "Deutsch")])
         self.assertEqual(self.caption("not_a_list.txt"), "not a list")

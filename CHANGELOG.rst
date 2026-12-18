@@ -31,6 +31,29 @@ in this version.
     django-mptt.
   - The tree editor template doesn't load ``feincms.jQuery`` and
     ``js.cookie.js`` anymore.
+- ``Page.get_translation()`` returns the original for the original's
+  language instead of raising ``DoesNotExist``, so redirect pages pointing to
+  a translation lead to the original in the primary language.
+- Saving or deleting a translation (e.g. a media file caption) purges the
+  cached translations of all languages in ``LANGUAGES``; before, languages
+  which fell back to another translation, or whose translation was deleted,
+  kept the old one until the cache expired.
+- The media library's ZIP export no longer fails with a server error for
+  files modified before 1980 or after 2107; their entries get the nearest
+  timestamp ZIP can store.
+- ``FEINCMS_FRONTEND_LANGUAGES`` accepts language codes with a region, such
+  as ``pt-br``, and three-letter codes; before, only the first two letters
+  were compared, so pages in those languages redirected to themselves
+  endlessly.
+- The media library's ZIP import skips translations whose language code is
+  missing, not a string or too long, like other incomplete metadata; before,
+  ``"lang": null`` aborted the import with a server error.
+- ``add_page_if_missing`` and ``render_to_response_best_match`` use the
+  page model set by ``FEINCMS_DEFAULT_PAGE_MODEL``; before, they always used
+  ``page.Page``.
+- ``copy_content_from()`` and ``replace_content_with()`` run in a
+  transaction; before, a failing copy left the object with part of the
+  content or, with ``replace_content_with()``, without any content.
 - Removed the modules which only raised a ``DeprecationWarning`` pointing to
   the new import path: ``feincms.module.extensions.*`` (use
   ``feincms.extensions.*``), ``feincms.content.medialibrary.models`` (use

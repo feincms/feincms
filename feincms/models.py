@@ -13,7 +13,7 @@ from functools import reduce
 
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ImproperlyConfigured
-from django.db import connections, models
+from django.db import connections, models, transaction
 from django.db.models import Q
 from django.forms.widgets import Media
 from django.utils.encoding import force_str
@@ -771,26 +771,30 @@ def create_base_model(inherit_from=models.Model):
             """
             Copy all content blocks over to another CMS base object. (Must be
             of the same type, but this is not enforced. It will crash if you
-            try to copy content from another CMS base type.)
+            try to copy content from another CMS base type.) Atomic, so a
+            failing copy doesn't leave half of the content behind.
             """
 
-            for cls in self._feincms_content_types:
-                for content in cls.objects.filter(parent=obj):
-                    new = copy_model_instance(content, exclude=("id", "parent"))
-                    new.parent = self
-                    new.save()
+            with transaction.atomic():
+                for cls in self._feincms_content_types:
+                    for content in cls.objects.filter(parent=obj):
+                        new = copy_model_instance(content, exclude=("id", "parent"))
+                        new.parent = self
+                        new.save()
 
         def replace_content_with(self, obj):
             """
             Replace the content of the current object with content of another.
 
             Deletes all content blocks and calls ``copy_content_from``
-            afterwards.
+            afterwards. Atomic, so a failing copy doesn't leave the object
+            without content.
             """
 
-            for cls in self._feincms_content_types:
-                cls.objects.filter(parent=self).delete()
-            self.copy_content_from(obj)
+            with transaction.atomic():
+                for cls in self._feincms_content_types:
+                    cls.objects.filter(parent=self).delete()
+                self.copy_content_from(obj)
 
         @classmethod
         def register_with_reversion(cls, **kwargs):
