@@ -31,6 +31,9 @@ in this version.
     django-mptt.
   - The tree editor template doesn't load ``feincms.jQuery`` and
     ``js.cookie.js`` anymore.
+- ``copy_content_from()`` and ``replace_content_with()`` run in a
+  transaction; before, a failing copy left the object with part of the
+  content or, with ``replace_content_with()``, without any content.
 - Removed the modules which only raised a ``DeprecationWarning`` pointing to
   the new import path: ``feincms.module.extensions.*`` (use
   ``feincms.extensions.*``), ``feincms.content.medialibrary.models`` (use

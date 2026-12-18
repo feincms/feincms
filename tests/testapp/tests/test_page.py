@@ -34,6 +34,7 @@ from feincms.module.page.extensions.navigation import PagePretender
 from feincms.module.page.models import Page
 from feincms.templatetags import feincms_page_tags
 from feincms.translations import short_language_code
+from feincms.utils import copy_model_instance
 
 from .test_stuff import Empty
 
@@ -1415,6 +1416,55 @@ class PagesTestCase(TestCase):
         page2 = Page.objects.get(pk=2)
         page2.copy_content_from(page)
         self.assertEqual(len(page2.content.main), 1)
+
+    def test_21_copy_content_is_atomic(self):
+        self.create_default_page_set()
+        page = Page.objects.get(pk=1)
+        RawContentType = Page.content_type_for(RawContent)
+        for ordering in range(2):
+            RawContentType.objects.create(
+                parent=page, region="main", ordering=ordering, text="text"
+            )
+
+        # The first content block is copied, the second one fails
+        def fail_second(content, **kwargs):
+            if fail_second.calls:
+                raise RuntimeError("copy failed")
+            fail_second.calls += 1
+            return copy_model_instance(content, **kwargs)
+
+        fail_second.calls = 0
+
+        page2 = Page.objects.get(pk=2)
+        with (
+            mock.patch("feincms.models.copy_model_instance", fail_second),
+            self.assertRaises(RuntimeError),
+        ):
+            page2.copy_content_from(page)
+
+        self.assertEqual(fail_second.calls, 1)
+        self.assertFalse(RawContentType.objects.filter(parent=page2).exists())
+
+    def test_21_replace_content_is_atomic(self):
+        self.create_default_page_set()
+        page = Page.objects.get(pk=1)
+        self.login()
+        self.create_page_through_admincontent(page)
+
+        page2 = Page.objects.get(pk=2)
+        Page.content_type_for(RawContent).objects.create(
+            parent=page2, region="main", ordering=0, text="old"
+        )
+        with (
+            mock.patch.object(
+                page2, "copy_content_from", side_effect=RuntimeError("copy failed")
+            ),
+            self.assertRaises(RuntimeError),
+        ):
+            page2.replace_content_with(page)
+
+        page2 = Page.objects.get(pk=2)
+        self.assertEqual([c.text for c in page2.content.main], ["old"])
 
     def test_23_navigation_extension(self):
         self.create_default_page_set()
