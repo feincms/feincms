@@ -169,6 +169,10 @@ in this version.
   ``StopIteration``.
 - ``ContactForm`` rejects subjects with line breaks with a validation error;
   before, sending the mail failed with a server error (``BadHeaderError``).
+- The contact form's plain text mail no longer HTML-escapes what visitors
+  entered (``O&#x27;Brien &lt;…&gt;``). Projects with their own
+  ``content/contactform/email.txt`` should wrap it in
+  ``{% autoescape off %}``.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~

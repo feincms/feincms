@@ -354,6 +354,10 @@ class ContactFormContentTest(TestCase):
         self.assertIn("Message", message.body)
         self.assertNotIn("website", message.body)
 
+    def test_mail_body_not_escaped(self):
+        self.post(name="O'Brien <x> & co")
+        self.assertIn("O'Brien <x> & co", mail.outbox[0].body)
+
     def test_subject_with_newline(self):
         content, response = self.post(subject="Hi\nBcc: victim@example.com")
         self.assertIsNone(response)
