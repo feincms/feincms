@@ -21,8 +21,8 @@ from django.conf import settings as django_settings
 from django.db import models
 from django.http import HttpRequest, HttpResponseRedirect
 from django.utils import translation
+from django.utils.html import format_html, format_html_join
 from django.utils.http import url_has_allowed_host_and_scheme
-from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 
 from feincms import extensions, settings
@@ -141,7 +141,7 @@ def get_current_language_code(request):
     if language_code is None:
         logger.warning(
             "Could not access request.LANGUAGE_CODE. Is 'django.middleware."
-            "locale.LocaleMiddleware' in MIDDLEWARE_CLASSES?"
+            "locale.LocaleMiddleware' in MIDDLEWARE?"
         )
     return language_code
 
@@ -201,7 +201,13 @@ class Extension(extensions.Extension):
                     # Not an offsite link http://bla/blubb
                     try:
                         page = cls.objects.page_for_path(target)
-                        language = get_current_language_code(request)
+                        # Without a request (e.g. in the navigation), use
+                        # the active language
+                        language = (
+                            get_current_language_code(request)
+                            if request is not None
+                            else translation.get_language()
+                        ) or PRIMARY_LANGUAGE
                         language = translation_allowed_language(language)
                         page = page.get_translation(language)
                         # Fall back to the original target if the
@@ -283,19 +289,26 @@ class Extension(extensions.Extension):
 
                 if key in translations:
                     links.append(
-                        '<a href="{}/" title="{}">{}</a>'.format(
-                            translations[key], _("Edit translation"), key.upper()
+                        format_html(
+                            '<a href="{}/" title="{}">{}</a>',
+                            translations[key],
+                            _("Edit translation"),
+                            key.upper(),
                         )
                     )
                 else:
                     links.append(
-                        '<a style="color:#baa" href="add/?translation_of='
-                        '{}&amp;language={}" title="{}">{}</a>'.format(
-                            page.id, key, _("Create translation"), key.upper()
+                        format_html(
+                            '<a style="color:#baa" href="add/?translation_of='
+                            '{}&amp;language={}" title="{}">{}</a>',
+                            page.id,
+                            key,
+                            _("Create translation"),
+                            key.upper(),
                         )
                     )
 
-            return mark_safe(" | ".join(links))
+            return format_html_join(" | ", "{}", ((link,) for link in links))
 
         available_translations_admin.short_description = _("translations")
         modeladmin.__class__.available_translations_admin = available_translations_admin

@@ -28,11 +28,6 @@ class VideoContent(models.Model):
             re.compile(r"vimeo"),
             lambda url: {"id": re.search(r"/(\d+)", url).group(1)},
         ),
-        (
-            "sf",
-            re.compile(r"sf\.tv"),
-            lambda url: {"id": re.search(r"/([a-z0-9\-]+)", url).group(1)},
-        ),
     )
 
     video = models.URLField(

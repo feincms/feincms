@@ -29,7 +29,7 @@ several extensions.
 
 You need to create some content models too. No models are created by default,
 because there is no possibility to unregister models. A sane default might
-be to create :class:`~feincms.content.medialibrary.models.MediaFileContent` and
+be to create :class:`~feincms.module.medialibrary.contents.MediaFileContent` and
 :class:`~feincms.content.richtext.models.RichTextContent` models; you can do this
 by adding the following lines somewhere into your project, for example in a
 ``models.py`` file that will be processed anyway::
@@ -99,7 +99,7 @@ Just add the following lines to your ``urls.py`` to get a catch-all URL pattern:
 ::
 
     urlpatterns += [
-        url(r'', include('feincms.urls')),
+        path('', include('feincms.urls')),
     ]
 
 
@@ -267,7 +267,7 @@ The following extensions are available currently:
 
   While it is not required by FeinCMS itself it's still recommended to add
   :class:`django.middleware.locale.LocaleMiddleware` to the
-  ``MIDDLEWARE_CLASSES``; otherwise you will see strange language switching
+  ``MIDDLEWARE``; otherwise you will see strange language switching
   behavior in non-FeinCMS managed views (such as third party apps not integrated
   using :class:`feincms.content.application.models.ApplicationContent` or
   Django's own administration tool).
@@ -333,10 +333,10 @@ exactly like ``register_request_processor`` above. It behaves in the same way.
 WYSIWYG Editors
 ===============
 
-TinyMCE 3 is configured by default to only allow for minimal formatting. This has proven
+TinyMCE is configured by default to only allow for minimal formatting. This has proven
 to be the best compromise between letting the client format text without destroying the
 page design concept. You can customize the TinyMCE settings by creating your own
-init_richtext.html that inherits from `admin/content/richtext/init_tinymce.html`.
+init_richtext.html that inherits from `admin/content/richtext/init_tinymce4.html`.
 You can even set your own CSS and linklist files like so::
 
 	FEINCMS_RICHTEXT_INIT_CONTEXT = {
@@ -345,20 +345,22 @@ You can even set your own CSS and linklist files like so::
 		'TINYMCE_LINK_LIST_URL': None  # add your linklist.js path here
 	}
 
-FeinCMS is set up to use TinyMCE_ 3 but you can use CKEditor_ instead if you prefer
-that one. Change the following settings::
+FeinCMS is set up to use TinyMCE_ 4 but you can use CKEditor_ 4 instead if you prefer
+that one (it is end of life, see :ref:`contenttypes`). Change the following settings::
 
 	FEINCMS_RICHTEXT_INIT_TEMPLATE = 'admin/content/richtext/init_ckeditor.html'
 	FEINCMS_RICHTEXT_INIT_CONTEXT = {
 		'CKEDITOR_JS_URL': STATIC_URL + 'path_to_your/ckeditor.js',
 	}
 
-Alternatively, you can also use TinyMCE_ 4 by changing the following setting::
+Alternatively, you can also use TinyMCE_ 7 by changing the following setting
+(read about its license in :ref:`the RichTextContent documentation
+<contenttypes>` first)::
 
-    FEINCMS_RICHTEXT_INIT_TEMPLATE = 'admin/content/richtext/init_tinymce4.html'
+    FEINCMS_RICHTEXT_INIT_TEMPLATE = 'admin/content/richtext/init_tinymce7.html'
 
 .. _TinyMCE: http://www.tinymce.com/
-.. _CKEditor: http://ckeditor.com/
+.. _CKEditor: https://ckeditor.com/ckeditor-4/
 
 
 ETag handling
@@ -390,12 +392,12 @@ Sitemaps
 To create a sitemap that is automatically populated with all pages in your
 Feincms site, add the following to your top-level urls.py::
 
+    from django.contrib.sitemaps.views import sitemap
     from feincms.module.page.sitemap import PageSitemap
     sitemaps = {'pages' : PageSitemap}
 
     urlpatterns += [
-        url(r'^sitemap\.xml$', 'django.contrib.sitemaps.views.sitemap',
-            {'sitemaps': sitemaps}),
+        path('sitemap.xml', sitemap, {'sitemaps': sitemaps}),
     ]
 
 This will produce a default sitemap at the /sitemap.xml url. A sitemap can be

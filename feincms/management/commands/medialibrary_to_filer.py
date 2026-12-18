@@ -1,6 +1,6 @@
-from django.contrib.auth.models import User
+from django.contrib.auth import get_user_model
 from django.core.files import File as DjangoFile
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from filer.models import File, Image
 
 from feincms.contents import FilerFileContent, FilerImageContent
@@ -9,21 +9,20 @@ from feincms.module.medialibrary.models import MediaFile
 from feincms.module.page.models import Page
 
 
-PageMediaFileContent = Page.content_type_for(MediaFileContent)
-PageFilerFileContent = Page.content_type_for(FilerFileContent)
-PageFilerImageContent = Page.content_type_for(FilerImageContent)
-
-
-assert all((PageMediaFileContent, PageFilerFileContent, PageFilerImageContent)), (
-    "Not all required models available"
-)
-
-
 class Command(BaseCommand):
     help = "Migrate the medialibrary and contents to django-filer"
 
     def handle(self, **options):
-        user = User.objects.order_by("pk")[0]
+        PageMediaFileContent = Page.content_type_for(MediaFileContent)
+        PageFilerFileContent = Page.content_type_for(FilerFileContent)
+        PageFilerImageContent = Page.content_type_for(FilerImageContent)
+        if not all((PageMediaFileContent, PageFilerFileContent, PageFilerImageContent)):
+            raise CommandError(
+                "Page needs the content types MediaFileContent, FilerFileContent"
+                " and FilerImageContent."
+            )
+
+        user = get_user_model()._default_manager.order_by("pk")[0]
 
         count = MediaFile.objects.count()
 

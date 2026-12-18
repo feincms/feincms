@@ -15,12 +15,13 @@ The default CMS handler view is ``feincms.views.cbv.handler``. You can
 add the following as last line in your ``urls.py`` to make a catch-all
 for any pages which were not matched before::
 
+    from django.urls import path, re_path
     from feincms.views import Handler
     handler = Handler.as_view()
 
     urlpatterns += [
-        url(r'^$', handler, name='feincms_home'),
-        url(r'^(.*)/$', handler, name='feincms_handler'),
+        path('', handler, name='feincms_home'),
+        re_path(r'^(.*)/$', handler, name='feincms_handler'),
     ]
 
 Note that this default handler can also take a keyword parameter ``path``
@@ -31,8 +32,8 @@ implement a default page by adding another entry to your ``urls.py``::
     handler = Handler.as_view()
 
     ...
-        url(r'^$', handler, {'path': '/rootpage'},
-            name='feincms_home')
+        path('', handler, {'path': '/rootpage'},
+             name='feincms_home')
     ...
 
 
@@ -42,7 +43,7 @@ of your own URL patterns like this::
     # ...
 
     urlpatterns += [
-        url(r'', include('feincms.urls')),
+        path('', include('feincms.urls')),
     ]
 
 The URLconf entry names ``feincms_home`` and ``feincms_handler`` must
@@ -59,8 +60,8 @@ to use generic and/or custom views for certain parts. You probably still need a
 ``feincms_page`` object inside your template to generate the navigation and
 render regions not managed by the generic views. The best way to ensure
 the presence of a ``feincms_page`` instance in the template context is
-to add ``feincms.context_processors.add_page_if_missing`` to your
-``TEMPLATE_CONTEXT_PROCESSORS`` setting.
+to add ``feincms.context_processors.add_page_if_missing`` to the
+``context_processors`` in the ``OPTIONS`` of your ``TEMPLATES`` setting.
 
 
 .. _integration-applicationcontent:
@@ -95,17 +96,17 @@ can be too easily violated.
 
 An example ``urls.py`` follows::
 
-    from django.conf.urls import include, url
+    from django.urls import path
     from django.views.generic.detail import DetailView
     from django.views.generic.list import ListView
     from news.models import Entry
 
 
     urlpatterns = [
-        url(r'^$', ListView.as_view(
+        path('', ListView.as_view(
             queryset=Entry.objects.all(),
             ), name='entry_list'),
-        url(r'^(?P<slug>[^/]+)/$', DetailView.as_view(
+        path('<slug:slug>/', DetailView.as_view(
             queryset=Entry.objects.all(),
             ), name='entry_detail'),
     ]
@@ -192,7 +193,7 @@ are returned directly to the client under the following circumstances:
 * The resource was requested by ``XmlHttpRequest`` (that is, ``request.is_ajax``
   returns ``True``)
 * The response was explicitly marked as ``standalone`` by the
-  :func:`feincms.views.decorators.standalone` view decorator
+  :func:`feincms.content.application.models.standalone` view decorator
   (made easier by mixing-in :class:`feincms.module.mixins.StandaloneView`)
 * The mimetype of the response was not ``text/plain`` or ``text/html``
 
@@ -241,13 +242,13 @@ of any template rendering calls:
 
 ``urls.py``::
 
-    from django.conf.urls import url
+    from django.urls import path
 
     from news.views import entry_list, entry_detail
 
     urlpatterns = [
-        url(r'^$', entry_list, name='entry_list'),
-        url(r'^(?P<slug>[^/]+)/$', entry_detail, name='entry_detail'),
+        path('', entry_list, name='entry_list'),
+        path('<slug:slug>/', entry_detail, name='entry_detail'),
     ]
 
 

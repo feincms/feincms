@@ -9,6 +9,7 @@ from functools import reduce
 from django.contrib.admin.actions import delete_selected
 from django.contrib.admin.views import main
 from django.contrib.auth import get_permission_codename
+from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.http import (
     HttpResponse,
@@ -19,7 +20,7 @@ from django.http import (
 )
 from django.templatetags.static import static
 from django.utils.encoding import force_str
-from django.utils.html import escape
+from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext, gettext_lazy as _
 from mptt.exceptions import InvalidMove
@@ -41,12 +42,12 @@ def django_boolean_icon(field_val, alt_text=None, title=None):
     # Origin: contrib/admin/templatetags/admin_list.py
     BOOLEAN_MAPPING = {True: "yes", False: "no", None: "unknown"}
     alt_text = alt_text or BOOLEAN_MAPPING[field_val]
-    if title is not None:
-        title = f'title="{title}" '
-    else:
-        title = ""
     icon_url = static(f"feincms/img/icon-{BOOLEAN_MAPPING[field_val]}.gif")
-    return mark_safe(f'<img src="{icon_url}" alt="{alt_text}" {title}/>')
+    if title is not None:
+        return format_html(
+            '<img src="{}" alt="{}" title="{}" />', icon_url, alt_text, title
+        )
+    return format_html('<img src="{}" alt="{}" />', icon_url, alt_text)
 
 
 def _build_tree_structure(queryset):
@@ -87,23 +88,22 @@ def ajax_editable_boolean_cell(item, attr, text="", override=None):
     static image for the override boolean with no user interaction possible
     (useful for "disabled and you can't change it" situations).
     """
-    if text:
-        text = f"&nbsp;({text})"
-
     if override is not None:
-        a = [django_boolean_icon(override, text), text]
+        content = format_html(
+            "{}{}",
+            django_boolean_icon(override, text),
+            format_html("&nbsp;({})", text) if text else "",
+        )
     else:
-        value = getattr(item, attr)
-        a = [
+        content = format_html(
             '<input type="checkbox" data-inplace data-inplace-id="{}"'
-            ' data-inplace-attribute="{}" {}>'.format(
-                item.pk, attr, 'checked="checked"' if value else ""
-            )
-        ]
+            ' data-inplace-attribute="{}" {}>',
+            item.pk,
+            attr,
+            mark_safe('checked="checked"') if getattr(item, attr) else "",
+        )
 
-    a.insert(0, '<div id="wrap_%s_%d">' % (attr, item.pk))
-    a.append("</div>")
-    return mark_safe("".join(a))
+    return format_html('<div id="wrap_{}_{}">{}</div>', attr, item.pk, content)
 
 
 # ------------------------------------------------------------------------
@@ -249,17 +249,21 @@ class TreeEditor(ExtensionModelAdmin):
         the object's depth in the hierarchy.
         """
         mptt_opts = item._mptt_meta
-        r = ""
         try:
             url = item.get_absolute_url()
         except AttributeError:
             url = None
 
-        if url:
-            r = (
+        hidden = (
+            format_html(
                 '<input type="hidden" class="medialibrary_file_path"'
-                ' value="%s" id="_refkey_%d" />'
-            ) % (url, item.pk)
+                ' value="{}" id="_refkey_{}" />',
+                url,
+                item.pk,
+            )
+            if url
+            else ""
+        )
 
         changeable_class = ""
         if not self.changeable(item):
@@ -268,23 +272,21 @@ class TreeEditor(ExtensionModelAdmin):
         if not item.parent_id:
             tree_root_class = " tree-root"
 
-        r += (
-            '<span id="page_marker-%d" class="page_marker%s%s"'
-            ' style="width: %dpx;">&nbsp;</span>&nbsp;'
-        ) % (
+        if hasattr(item, "short_title") and callable(item.short_title):
+            title = item.short_title()
+        else:
+            title = f"{item}"
+
+        return format_html(
+            '{}<span id="page_marker-{}" class="page_marker{}{}"'
+            ' style="width: {}px;">&nbsp;</span>&nbsp;{}',
+            hidden,
             item.pk,
             changeable_class,
             tree_root_class,
             14 + getattr(item, mptt_opts.level_attr) * 18,
+            title,
         )
-
-        #        r += '<span tabindex="0">'
-        if hasattr(item, "short_title") and callable(item.short_title):
-            r += escape(item.short_title())
-        else:
-            r += escape(f"{item}")
-        #        r += '</span>'
-        return mark_safe(r)
 
     indented_short_title.short_description = _("title")
 
@@ -328,7 +330,7 @@ class TreeEditor(ExtensionModelAdmin):
         try:
             item_id = int(request.POST.get("item_id", None))
             attr = str(request.POST.get("attr", None))
-        except Exception:
+        except (TypeError, ValueError):
             return HttpResponseBadRequest("Malformed request")
 
         if not request.user.is_staff:
@@ -487,35 +489,55 @@ class TreeEditor(ExtensionModelAdmin):
         else:
             tree_manager = self.model._tree_manager
 
-        queryset = self.get_queryset(request)
-        cut_item = queryset.get(pk=request.POST.get("cut_item"))
-        pasted_on = queryset.get(pk=request.POST.get("pasted_on"))
         position = request.POST.get("position")
+        if position not in ("last-child", "left", "right"):
+            self.message_user(request, _("Did not understand moving instruction."))
+            return HttpResponse("FAIL")
 
-        if not self.has_change_permission(request, cut_item):
+        queryset = self.get_queryset(request)
+        try:
+            cut_item = queryset.filter(pk=request.POST.get("cut_item")).first()
+            pasted_on = queryset.filter(pk=request.POST.get("pasted_on")).first()
+        except (TypeError, ValueError, ValidationError):
+            cut_item = pasted_on = None
+        if cut_item is None or pasted_on is None:
+            return HttpResponseBadRequest("Malformed request")
+
+        new_parent = pasted_on if position == "last-child" else pasted_on.parent
+        if not self.has_change_permission(request, cut_item) or (
+            new_parent is not None
+            and not self.has_change_permission(request, new_parent)
+        ):
             self.message_user(request, _("No permission"))
             return HttpResponse("FAIL")
 
-        if position in ("last-child", "left", "right"):
-            try:
-                tree_manager.move_node(cut_item, pasted_on, position)
-            except InvalidMove as e:
-                self.message_user(request, f"{e}")
-                return HttpResponse("FAIL")
-
-            # Ensure that model save methods have been run (required to
-            # update Page._cached_url values, might also be helpful for other
-            # models inheriting MPTTModel)
-            for item in queryset.filter(id__in=(cut_item.pk, pasted_on.pk)):
-                item.save()
-
+        if (
+            new_parent is not None
+            and new_parent.pk
+            != getattr(cut_item, f"{cut_item._mptt_meta.parent_attr}_id")
+            and getattr(getattr(new_parent, "template", None), "enforce_leaf", False)
+        ):
             self.message_user(
-                request, gettext("%s has been moved to a new position.") % cut_item
+                request, _("This page does not allow attachment of child pages")
             )
-            return HttpResponse("OK")
+            return HttpResponse("FAIL")
 
-        self.message_user(request, _("Did not understand moving instruction."))
-        return HttpResponse("FAIL")
+        try:
+            tree_manager.move_node(cut_item, pasted_on, position)
+        except InvalidMove as e:
+            self.message_user(request, f"{e}")
+            return HttpResponse("FAIL")
+
+        # Ensure that model save methods have been run (required to update
+        # Page._cached_url values, might also be helpful for other models
+        # inheriting MPTTModel)
+        for item in queryset.filter(id__in=(cut_item.pk, pasted_on.pk)):
+            item.save()
+
+        self.message_user(
+            request, gettext("%s has been moved to a new position.") % cut_item
+        )
+        return HttpResponse("OK")
 
     def _actions_column(self, instance):
         if self.changeable(instance):

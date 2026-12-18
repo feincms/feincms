@@ -3,18 +3,23 @@ import json
 import os
 import shutil
 import tempfile
+import time
 import warnings
 import zipfile
+from unittest import mock
 
 from django.contrib.auth.models import Permission, User
 from django.contrib.sites.models import Site
+from django.core.files.storage import InMemoryStorage, default_storage
 from django.test import TestCase, override_settings
 
 from feincms import settings as feincms_settings
+from feincms.module.medialibrary.forms import MediaFileAdminForm
 from feincms.module.medialibrary.models import Category, MediaFile
 from feincms.module.medialibrary.zip import (
     _write_export,
     export_magic,
+    export_zipfile,
     import_zipfile,
 )
 from feincms.module.page.models import Page
@@ -193,6 +198,45 @@ class MediaLibraryZipImportTest(TestCase):
             list(mediafile.translations.values_list("caption", flat=True)), ["Edited"]
         )
 
+    def test_import_overwrite_corrupt_entry_keeps_file(self):
+        import_zipfile(None, True, self.zipfile("dir/a.txt"))
+
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("dir/a.txt", "replaced")
+        # Breaks the CRC check when reading the entry
+        corrupt = io.BytesIO(buf.getvalue().replace(b"replaced", b"REPLACED"))
+        with self.assertRaises(zipfile.BadZipFile):
+            import_zipfile(None, True, corrupt)
+
+        with MediaFile.objects.get().file.open("rb") as f:
+            self.assertEqual(f.read(), b"content")
+
+    def test_import_unslugifiable_name(self):
+        self.assertEqual(import_zipfile(None, True, self.zipfile("dir/中文.txt")), 1)
+        self.assertEqual(MediaFile.objects.get().file.name, "dir/file.txt")
+
+    def test_import_overwrite_duplicate_rows(self):
+        import_zipfile(None, True, self.zipfile("dir/a.txt"))
+        MediaFile.objects.create(file="dir/a.txt")
+
+        self.assertEqual(import_zipfile(None, True, self.zipfile("dir/a.txt")), 1)
+        self.assertEqual(MediaFile.objects.filter(file="dir/a.txt").count(), 2)
+
+    def test_export_without_local_storage(self):
+        field = MediaFile._meta.get_field("file")
+        with mock.patch.object(field, "storage", InMemoryStorage()):
+            import_zipfile(None, False, self.zipfile("first.txt"))
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w") as z:
+                _write_export(z, MediaFile.objects.all())
+
+        buf.seek(0)
+        with zipfile.ZipFile(buf) as z:
+            (zi,) = z.infolist()
+            self.assertEqual(z.read(zi), b"content")
+            self.assertEqual(json.loads(zi.comment)["translations"][0]["lang"], "en")
+
     def test_export(self):
         import_zipfile(None, False, self.zipfile("first.txt"))
         mediafile = MediaFile.objects.get()
@@ -208,14 +252,40 @@ class MediaLibraryZipImportTest(TestCase):
             },
         )
         self.assertEqual(response.status_code, 302)
+        self.assertTrue(response["Location"].startswith("/media/feincms_exports/"))
         name = response["Location"].rsplit("/", 1)[-1]
         # Not guessable: the name ends in about 129 random bits
         self.assertRegex(name, r"^export_[\w-]+_\d{8}_[a-z0-9]{25}\.zip$")
 
-        with zipfile.ZipFile(os.path.join(self.media_root, name)) as z:
+        path = os.path.join(self.media_root, "feincms_exports", name)
+        with zipfile.ZipFile(path) as z:
             self.assertEqual(z.namelist(), [mediafile.file.name])
             self.assertEqual(z.read(mediafile.file.name), b"content")
             self.assertEqual(json.loads(z.comment)["categories"][0]["slug"], "category")
+
+    def test_export_deletes_old_exports(self):
+        import_zipfile(None, False, self.zipfile("first.txt"))
+        site = Site.objects.get_current()
+        old = export_zipfile(site, MediaFile.objects.all())
+        recent = export_zipfile(site, MediaFile.objects.all())
+        two_days_ago = time.time() - 2 * 86400
+        os.utime(default_storage.path(old), (two_days_ago, two_days_ago))
+
+        new = export_zipfile(site, MediaFile.objects.all())
+        self.assertFalse(default_storage.exists(old))
+        self.assertTrue(default_storage.exists(recent))
+        self.assertTrue(default_storage.exists(new))
+
+    def test_export_to_non_local_storage(self):
+        storage = InMemoryStorage()
+        field = MediaFile._meta.get_field("file")
+        with mock.patch.object(field, "storage", storage):
+            import_zipfile(None, False, self.zipfile("first.txt"))
+            site = Site.objects.get_current()
+            name = export_zipfile(site, MediaFile.objects.all())
+            self.assertTrue(name.startswith("feincms_exports/export_"))
+            with storage.open(name) as f, zipfile.ZipFile(f) as z:
+                self.assertEqual(len(z.namelist()), 1)
 
     def test_export_import_roundtrip(self):
         import_zipfile(None, False, self.zipfile("first.txt"))
@@ -396,3 +466,108 @@ class MediaLibraryActionPermissionsTest(TestCase):
             },
         )
         self.assertFalse(self.mediafile.categories.exists())
+
+
+class MediaLibraryBulkUploadPermissionsTest(TestCase):
+    def setUp(self):
+        self.media_root = tempfile.mkdtemp()
+        media_root = override_settings(MEDIA_ROOT=self.media_root)
+        media_root.enable()
+        self.addCleanup(media_root.disable)
+        self.addCleanup(shutil.rmtree, self.media_root)
+
+        self.user = User.objects.create_user("uploader", is_staff=True)
+        self.user.user_permissions.add(
+            Permission.objects.get(
+                content_type__app_label="medialibrary", codename="add_mediafile"
+            )
+        )
+        self.client.force_login(self.user)
+
+    def zipfile_with(self, content):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("dir/a.txt", content)
+        buf.seek(0)
+        buf.name = "upload.zip"
+        return buf
+
+    def upload(self, content, **data):
+        buf = self.zipfile_with(content)
+        return self.client.post(
+            "/admin/medialibrary/mediafile/mediafile-bulk-upload/",
+            {"data": buf, **data},
+        )
+
+    def test_overwrite_requires_change_and_delete_permissions(self):
+        import_zipfile(None, True, self.zipfile_with("original"))
+        mediafile = MediaFile.objects.get()
+
+        self.upload("replaced", overwrite="on")
+        self.assertEqual(MediaFile.objects.get(), mediafile)
+        with mediafile.file.open("rb") as f:
+            self.assertEqual(f.read(), b"original")
+
+        # Importing without overwriting still works
+        self.upload("new")
+        self.assertEqual(MediaFile.objects.count(), 2)
+
+        self.user.user_permissions.add(
+            *Permission.objects.filter(
+                content_type__app_label="medialibrary",
+                codename__in=["change_mediafile", "delete_mediafile"],
+            )
+        )
+        self.upload("replaced", overwrite="on")
+        with MediaFile.objects.get(file="dir/a.txt").file.open("rb") as f:
+            self.assertEqual(f.read(), b"replaced")
+
+    def test_import_errors(self):
+        def message(response):
+            # Unread messages of earlier requests are still there, too
+            return [str(m) for m in response.wsgi_request._messages][-1]
+
+        response = self.client.post(
+            "/admin/medialibrary/mediafile/mediafile-bulk-upload/",
+            {"data": io.BytesIO(b"not a zip file")},
+        )
+        self.assertEqual(message(response), "ZIP import failed: File is not a zip file")
+
+        for category, expected in [
+            ("abc", "ZIP import failed: invalid literal for int() with base 10: 'abc'"),
+            ("42", "ZIP import failed: Unknown category."),
+        ]:
+            response = self.upload("content", category=category)
+            self.assertEqual(message(response), expected)
+        self.assertFalse(MediaFile.objects.exists())
+
+        with (
+            mock.patch(
+                "feincms.module.medialibrary.modeladmins.import_zipfile",
+                side_effect=RuntimeError("bug"),
+            ),
+            self.assertRaises(RuntimeError),
+        ):
+            self.upload("content")
+
+
+class MediaFileOverwriteTest(TestCase):
+    def test_overwrite_after_reconfigure(self):
+        field = MediaFile._meta.get_field("file")
+        upload_to = field.upload_to
+        self.addCleanup(setattr, field, "upload_to", upload_to)
+        self.addCleanup(field.__dict__.pop, "generate_filename", None)
+
+        mediafile = MediaFile.objects.create(file="somefile.jpg")
+        mediafile.original_name = "original.jpg"
+        with mock.patch.object(feincms_settings, "FEINCMS_MEDIAFILE_OVERWRITE", True):
+            MediaFileAdminForm(instance=mediafile)
+            self.assertEqual(
+                field.generate_filename(mediafile, "new.jpg"), "original.jpg"
+            )
+
+            MediaFile.reconfigure(upload_to=lambda instance, filename: filename)
+            MediaFileAdminForm(instance=mediafile)
+            self.assertEqual(
+                field.generate_filename(mediafile, "new.jpg"), "original.jpg"
+            )

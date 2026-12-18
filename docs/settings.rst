@@ -38,7 +38,7 @@ initialization snippet for the rich text editor. Bundled templates are:
 * ``admin/content/richtext/init_tinymce.html`` for TinyMCE 3.x.
 * ``admin/content/richtext/init_tinymce4.html`` for TinyMCE 4.x.
 * ``admin/content/richtext/init_tinymce7.html`` for TinyMCE 7.x.
-* ``admin/content/richtext/init_ckeditor.html`` for CKEditor.
+* ``admin/content/richtext/init_ckeditor.html`` for CKEditor 4.
 
 ``FEINCMS_RICHTEXT_INIT_CONTEXT``: Defaults to
 ``{'TINYMCE_JS_URL': 'https://cdnjs.cloudflare.com/ajax/libs/tinymce/4.9.11/tinymce.min.js'}``.

@@ -9,7 +9,8 @@ Installation
 
 This document describes the steps needed to install FeinCMS.
 
-FeinCMS requires a working installation of Django_ version 1.7 or better
+FeinCMS requires Python 3.11 or better and a working installation of Django_
+version 5.2 or better.
 See the Django_ documentation for how to install and configure Django.
 
 You can download a stable release of FeinCMS using ``pip``. Pip will install
@@ -33,7 +34,8 @@ You can read more about feincms3 on https://feincms3.readthedocs.io/en/latest/
 If you are looking to implement a blog, check out elephantblog_.
 
 You will also need a Javascript WYSIWYG editor of your choice (Not included).
-TinyMCE_ and CKEditor_ work out of the box and are recommended.
+TinyMCE_ and CKEditor_ 4 work out of the box. CKEditor 4 is end of life
+(the last open source release is 4.22.1).
 
 
 .. _Django: http://www.djangoproject.com/
@@ -44,7 +46,7 @@ TinyMCE_ and CKEditor_ work out of the box and are recommended.
 .. _Pillow: https://pypi.python.org/pypi/Pillow/
 .. _elephantblog: http://github.com/feincms/feincms-elephantblog
 .. _TinyMCE: http://www.tinymce.com/
-.. _CKEditor: http://ckeditor.com/
+.. _CKEditor: https://ckeditor.com/ckeditor-4/
 
 
 Configuration

@@ -74,23 +74,19 @@ class BasePageManager(ActiveAwareContentManagerMixin, TreeManager):
                 "/{}/".format("/".join(tokens[:i])) for i in range(1, len(tokens) + 1)
             ]
 
-        try:
-            page = (
-                self.active()
-                .filter(_cached_url__in=paths)
-                .annotate(_url_length=Length("_cached_url"))
-                .order_by("-_url_length")[0]
-            )
+        pages = (
+            self.active()
+            .filter(_cached_url__in=paths)
+            .annotate(_url_length=Length("_cached_url"))
+            .order_by("-_url_length")
+        )
+        for page in pages:
+            # Skip pages below inactive pages, a shorter match might work
+            if page.are_ancestors_active():
+                return page
 
-            if not page.are_ancestors_active():
-                raise IndexError("Parents are inactive.")
-
-            return page
-
-        except IndexError:
-            if raise404:
-                raise Http404()
-
+        if raise404:
+            raise Http404()
         raise self.model.DoesNotExist
 
     def in_navigation(self):
@@ -344,7 +340,7 @@ class BasePage(create_base_model(MPTTModel), ContentModelMixin):
         """
         return
 
-    def last_modified(self, request):
+    def last_modified(self, request=None):
         """
         Generate a last modified date for this page.
         Since a standard page has no way of knowing this, we always return

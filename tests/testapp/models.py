@@ -5,6 +5,7 @@ from django.utils.translation import gettext_lazy as _
 from mptt.models import MPTTModel
 
 from feincms.content.application.models import ApplicationContent
+from feincms.content.section.models import SectionContent
 from feincms.contents import RawContent, TemplateContent
 from feincms.models import Base, create_base_model
 from feincms.module.medialibrary.contents import MediaFileContent
@@ -22,6 +23,15 @@ Page.register_templates(
         "regions": (("main", "Main region"), ("sidebar", "Sidebar", "inherited")),
     }
 )
+Page.register_templates(
+    {
+        "key": "leaf",
+        "title": "Leaf Template",
+        "path": "base.html",
+        "regions": (("main", "Main region"),),
+        "enforce_leaf": True,
+    }
+)
 Page.create_content_type(RawContent)
 Page.create_content_type(
     MediaFileContent, TYPE_CHOICES=(("default", "Default position"),)
@@ -30,6 +40,12 @@ Page.create_content_type(
     TemplateContent, TEMPLATES=[("templatecontent_1.html", "template 1")]
 )
 Page.create_content_type(CategoriesContent)
+Page.create_content_type(
+    SectionContent,
+    TYPE_CHOICES=(("default", "Default"),),
+    # A callable taking only the HTML
+    cleanse=lambda html: html.strip(),
+)
 Page.register_request_processor(processors.etag_request_processor)
 Page.register_response_processor(processors.etag_response_processor)
 Page.register_response_processor(processors.debug_sql_queries_response_processor())

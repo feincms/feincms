@@ -4,7 +4,7 @@
 
 from django.contrib.admin.widgets import AdminFileWidget, ForeignKeyRawIdWidget
 from django.db import models
-from django.utils.html import escape, mark_safe
+from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 
 from feincms.admin.item_editor import FeinCMSInline
@@ -31,15 +31,17 @@ class MediaFileForeignKeyRawIdWidget(ForeignKeyRawIdWidget):
                 .filter(**{key: value})
                 .first()
             )
-            label = [f"&nbsp;<strong>{escape(shorten_string(str(obj)))}</strong>"]
+            label = format_html("&nbsp;<strong>{}</strong>", shorten_string(str(obj)))
             image = admin_thumbnail(obj)
 
             if image:
-                label.append(
-                    f'<br /><img src="{image}" alt="" style="margin:1em 0 0 170px"/>'
+                label = format_html(
+                    '{}<br /><img src="{}" alt="" style="margin:1em 0 0 170px"/>',
+                    label,
+                    image,
                 )
 
-            return mark_safe("".join(label)), url
+            return label, url
         except (ValueError, self.rel.model.DoesNotExist):
             return label, url
 
@@ -90,13 +92,11 @@ class AdminFileWithPreviewWidget(AdminFileWidget):
         if value and getattr(value, "instance", None):
             image = admin_thumbnail(value.instance)
             if image:
-                r = mark_safe(
-                    (
-                        f'<img src="{image}" alt="" style="float: left; padding-right:'
-                        '8px; border-right: 1px solid #ccc; margin-right: 8px"'
-                        ">"
-                    )
-                    + r
+                r = format_html(
+                    '<img src="{}" alt="" style="float: left; padding-right:'
+                    '8px; border-right: 1px solid #ccc; margin-right: 8px">{}',
+                    image,
+                    r,
                 )
 
         return r

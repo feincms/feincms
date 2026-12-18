@@ -321,6 +321,11 @@ Contact form content
 Simple contact form. Also serves as an example how forms might be used inside
 content types.
 
+Mails are sent from ``DEFAULT_FROM_EMAIL`` to the address configured in the
+content, with the visitor's address as ``Reply-To``. The default form has a
+honeypot field called ``website`` against spam; templates rendering the form
+have to hide it (the default ``content/contactform/form.html`` does).
+
 Inline files
 ------------
 .. module:: feincms.content.file.models
@@ -397,7 +402,7 @@ Rich text
 Rich text editor widget, stripped down to the essentials; no media support,
 only a few styles activated.
 
-By default, ``RichTextContent`` uses the CDN-served version of TinyMCE 4.1.
+By default, ``RichTextContent`` uses the CDN-served version of TinyMCE 4.9.
 This can be customized by overriding ``FEINCMS_RICHTEXT_INIT_TEMPLATE`` and
 ``FEINCMS_RICHTEXT_INIT_CONTEXT`` in your ``settings.py`` file.
 
@@ -407,6 +412,22 @@ you can do this as follows::
     FEINCMS_RICHTEXT_INIT_CONTEXT = {
         'TINYMCE_JS_URL': '/your_custom_path/tiny_mce.js',
     }
+
+TinyMCE 4 has reached its end of life. FeinCMS also ships an initialization
+template for TinyMCE 7, which loads TinyMCE 7.6 from a CDN::
+
+    FEINCMS_RICHTEXT_INIT_TEMPLATE = 'admin/content/richtext/init_tinymce7.html'
+
+It isn't the default because of its license: TinyMCE 7's open source version
+is licensed under the GPL (version 2 or later), while FeinCMS uses the BSD
+license. Using it under the GPL requires ``license_key: 'gpl'`` in the
+``tinymce.init()`` call; otherwise you need a commercial license key. To pass
+a license key or other options, extend ``init_tinymce7.html`` in your own
+template and override its ``tinymce_init`` block. See TinyMCE's
+`license key documentation
+<https://www.tiny.cloud/docs/tinymce/latest/license-key/>`_. The template
+doesn't use ``TINYMCE_JS_URL``; override its ``tinymce_script`` block to load
+TinyMCE from somewhere else.
 
 Additional arguments for :func:`~feincms.models.Base.create_content_type`:
 
@@ -418,16 +439,19 @@ Additional arguments for :func:`~feincms.models.Base.create_content_type`:
   `feincms-cleanse <https://pypi.python.org/pypi/feincms-cleanse>`_.
 
 
-CKEditor
-~~~~~~~~
+CKEditor 4
+~~~~~~~~~~
 
-Add the following settings to activate `CKEditor <http://ckeditor.com/>`_::
+Add the following settings to activate `CKEditor 4 <https://ckeditor.com/ckeditor-4/>`_::
 
     FEINCMS_RICHTEXT_INIT_TEMPLATE = 'admin/content/richtext/init_ckeditor.html'
     FEINCMS_RICHTEXT_INIT_CONTEXT = {
-        # See http://cdn.ckeditor.com/ for the latest version:
-        'CKEDITOR_JS_URL': '//cdn.ckeditor.com/4.4.2/standard/ckeditor.js',
+        'CKEDITOR_JS_URL': 'https://cdn.ckeditor.com/4.22.1/standard/ckeditor.js',
     }
+
+CKEditor 4 is end of life; 4.22.1 is the last open source release. Later
+versions need a commercial license. The bundled template only works with
+CKEditor 4, not with CKEditor 5.
 
 
 Other rich text libraries
@@ -530,7 +554,7 @@ do is adding a classmethod named :func:`initialize_type` to your content type, a
 pass additional keyword arguments to :func:`create_content_type`.
 
 If you want to see an example of these two uses, have a look at the
-:class:`~feincms.content.medialibrary.models.MediaFileContent`.
+:class:`~feincms.module.medialibrary.contents.MediaFileContent`.
 
 It is generally recommended to use this hook to configure content types
 compared to putting the configuration into the site-wide settings file. This

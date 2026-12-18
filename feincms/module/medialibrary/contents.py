@@ -20,7 +20,7 @@ class MediaFileContent(ContentWithMediaFile):
 
     Create a media file content as follows::
 
-        from feincms.content.medialibrary.models import MediaFileContent
+        from feincms.module.medialibrary.contents import MediaFileContent
         Page.create_content_type(MediaFileContent, TYPE_CHOICES=(
             ('default', _('Default')),
             ('lightbox', _('Lightbox')),

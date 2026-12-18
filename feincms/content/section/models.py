@@ -71,9 +71,10 @@ class SectionContent(models.Model):
             cls.cleanse = cleanse
 
     @classmethod
-    def get_queryset(cls, filter_args):
+    def get_queryset(cls, filter_args=None):
         # Explicitly add nullable FK mediafile to minimize the DB query count
-        return cls.objects.select_related("parent", "mediafile").filter(filter_args)
+        queryset = cls.objects.select_related("parent", "mediafile")
+        return queryset if filter_args is None else queryset.filter(filter_args)
 
     def render(self, **kwargs):
         if self.mediafile:
@@ -102,7 +103,7 @@ class SectionContent(models.Model):
             except TypeError:
                 # Call the original callable, does not pass the rich richtext
                 # content instance along
-                self.richtext = self.cleanse.im_func(self.richtext)
+                self.richtext = self.cleanse.__func__(self.richtext)
 
         super().save(*args, **kwargs)
 

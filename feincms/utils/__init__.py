@@ -2,6 +2,7 @@
 # ------------------------------------------------------------------------
 
 
+import logging
 import re
 from importlib import import_module
 
@@ -12,11 +13,14 @@ from django.db.models import AutoField, CharField
 from feincms import settings
 
 
+logger = logging.getLogger(__name__)
+
+
 # ------------------------------------------------------------------------
 def get_object(path, fail_silently=False):
     # Return early if path isn't a string (might already be an callable or
     # a class or whatever)
-    if not isinstance(path, str):  # XXX bytes?
+    if not isinstance(path, str):
         return path
 
     try:
@@ -42,8 +46,9 @@ def get_model_instance(app_label, model_name, pk):
     content types that accept e.g. either an internal or external link.
     """
 
-    model = apps.get_model(app_label, model_name)
-    if not model:
+    try:
+        model = apps.get_model(app_label, model_name)
+    except LookupError:
         return None
 
     try:
@@ -56,7 +61,7 @@ def get_model_instance(app_label, model_name, pk):
 
 
 # ------------------------------------------------------------------------
-REDIRECT_TO_RE = re.compile(r"^(?P<app_label>\w+).(?P<model_name>\w+):(?P<pk>\d+)$")
+REDIRECT_TO_RE = re.compile(r"^(?P<app_label>\w+)\.(?P<model_name>\w+):(?P<pk>\d+)$")
 
 
 def match_model_string(s):
@@ -119,10 +124,8 @@ def get_singleton(template_key, cls=None, raise_exception=True):
     cls = cls or settings.FEINCMS_DEFAULT_PAGE_MODEL
     try:
         model = apps.get_model(*cls.split("."))
-        if not model:
-            raise ImproperlyConfigured(f'Cannot load model "{cls}"')
         try:
-            assert model._feincms_templates[template_key].singleton
+            singleton = model._feincms_templates[template_key].singleton
         except AttributeError as e:
             raise ImproperlyConfigured(
                 f"{model!r} does not seem to be a valid FeinCMS base class ({e!r})"
@@ -131,21 +134,20 @@ def get_singleton(template_key, cls=None, raise_exception=True):
             raise ImproperlyConfigured(
                 f"{template_key!r} is not a registered template for {model!r}!"
             )
-        except AssertionError:
+        if not singleton:
             raise ImproperlyConfigured(
                 f"{template_key!r} is not a *singleton* template for {model!r}!"
             )
-        try:
-            return model._default_manager.get(template_key=template_key)
-        except model.DoesNotExist:
-            raise  # not yet created?
-        except model.MultipleObjectsReturned:
-            raise  # hmm, not exactly a singleton...
+        # Raises DoesNotExist if the object hasn't been created yet, and
+        # MultipleObjectsReturned if it isn't exactly a singleton
+        return model._default_manager.get(template_key=template_key)
     except Exception:
         if raise_exception:
             raise
-        else:
-            return None
+        logger.warning(
+            "Could not load the singleton %r of %s", template_key, cls, exc_info=True
+        )
+        return None
 
 
 def get_singleton_url(template_key, cls=None, raise_exception=True):

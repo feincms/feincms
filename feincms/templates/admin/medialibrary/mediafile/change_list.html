@@ -28,7 +28,7 @@
 if (window.location.href.indexOf('pop=1') != -1) {
     (function($){
         $(function() {
-            $('#result_list img').bind('click', function() {
+            $('#result_list img').on('click', function() {
                 $(this).parents('tr').find('th:nth(0) a').trigger('click');
                 return false;
             });

@@ -4,9 +4,11 @@
 
 import os
 from datetime import datetime, timedelta
+from unittest import mock
 
 from django import forms, template
 from django.conf import settings
+from django.contrib import admin
 from django.contrib.auth.models import AnonymousUser, User
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.sites.models import Site
@@ -67,7 +69,9 @@ class PagesTestCase(TestCase):
     def login(self):
         self.assertTrue(self.client.login(username="test", password="test"))
 
-    def create_page_through_admin(self, title="Test page", parent="", **kwargs):
+    def create_page_through_admin(
+        self, title="Test page", parent="", query="", path="add/", **kwargs
+    ):
         dic = {
             "title": title,
             "slug": kwargs.get("slug", slugify(title)),
@@ -104,9 +108,12 @@ class PagesTestCase(TestCase):
             "categoriescontent_set-TOTAL_FORMS": 0,
             "categoriescontent_set-INITIAL_FORMS": 0,
             "categoriescontent_set-MAX_NUM_FORMS": 10,
+            "sectioncontent_set-TOTAL_FORMS": 0,
+            "sectioncontent_set-INITIAL_FORMS": 0,
+            "sectioncontent_set-MAX_NUM_FORMS": 10,
         }
         dic.update(kwargs)
-        return self.client.post("/admin/page/page/add/", dic)
+        return self.client.post("/admin/page/page/" + path + query, dic)
 
     def create_default_page_set_through_admin(self):
         self.login()
@@ -264,6 +271,174 @@ class PagesTestCase(TestCase):
             "/page5/test-page/test-child-page/page3/",
         )
 
+    def test_06_tree_editor_move_permissions(self):
+        self.create_default_page_set()
+        page3 = Page.objects.create(title="page3", slug="page3", parent=None)
+        Page.objects.create(title="page4", slug="page4", parent=page3)
+        self.login()
+
+        def move(**data):
+            return self.client.post(
+                "/admin/page/page/",
+                {"__cmd": "move_node", **data},
+                headers={"x-requested-with": "XMLHttpRequest"},
+            )
+
+        from feincms.module.page.modeladmins import PageAdmin
+
+        has_change_permission = PageAdmin.has_change_permission
+
+        def deny_page3(self, request, obj=None):
+            if obj is not None and obj.pk == page3.pk:
+                return False
+            return has_change_permission(self, request, obj)
+
+        with mock.patch.object(PageAdmin, "has_change_permission", deny_page3):
+            response = move(position="last-child", cut_item="1", pasted_on="3")
+            self.assertContains(response, "FAIL")
+            self.assertIsNone(Page.objects.get(pk=1).parent)
+
+            # Moving next to page3 doesn't need the permission to change it,
+            # moving next to its child does
+            response = move(position="right", cut_item="2", pasted_on="3")
+            self.assertContains(response, "OK")
+            self.assertIsNone(Page.objects.get(pk=2).parent)
+            response = move(position="left", cut_item="2", pasted_on="4")
+            self.assertContains(response, "FAIL")
+            self.assertIsNone(Page.objects.get(pk=2).parent)
+
+        self.assertEqual(
+            move(position="last-child", cut_item="1", pasted_on="42").status_code,
+            400,
+        )
+        self.assertEqual(
+            move(position="last-child", cut_item="abc", pasted_on="1").status_code,
+            400,
+        )
+        self.assertContains(move(position="up", cut_item="1", pasted_on="3"), "FAIL")
+
+    def test_best_match_for_path_below_inactive_page(self):
+        root = self.create_page("Root", override_url="/", active=True)
+        a = self.create_page("a", parent=root, active=False)
+        self.create_page("b", parent=a, active=True)
+
+        self.assertEqual(Page.objects.best_match_for_path("/a/b/c/"), root)
+
+    def test_render_level_guard(self):
+        self.create_default_page_set()
+        page = Page.objects.get(pk=1)
+        page.rawcontent_set.create(region="main", ordering=0, text="Hello")
+        request = Empty()
+        request.feincms_render_level = 11
+
+        context = template.Context({"feincms_page": page, "request": request})
+        with self.assertLogs("feincms", "ERROR"):
+            self.assertEqual(
+                template.Template(
+                    "{% load feincms_tags %}"
+                    "{% feincms_render_region feincms_page 'main' request %}"
+                    "{% feincms_render_content feincms_page.content.main.0 request %}"
+                ).render(context),
+                "",
+            )
+
+    def test_render_to_response_best_match(self):
+        from feincms.shortcuts import render_to_response_best_match
+
+        self.create_default_page_set()
+        Page.objects.update(active=True)
+        request = Empty()
+        request.path_info = "/test-page/test-child-page/something/"
+
+        with mock.patch("feincms.shortcuts.render") as render:
+            render_to_response_best_match(request, "fragment.html", {"a": 1})
+        render.assert_called_once_with(
+            request,
+            "fragment.html",
+            {"a": 1, "feincms_page": Page.objects.get(slug="test-child-page")},
+        )
+
+    def test_section_content(self):
+        from feincms.content.section.models import SectionContent
+
+        self.create_default_page_set()
+        page = Page.objects.get(pk=1)
+        Page.content_type_for(SectionContent).objects.create(
+            parent=page,
+            region="main",
+            ordering=0,
+            title="Section",
+            richtext="  <p>Hi</p>  ",
+        )
+
+        page = Page.objects.get(pk=1)
+        # The cleanse callable ran
+        self.assertEqual(page.content.main[0].richtext, "<p>Hi</p>")
+        self.assertEqual(
+            [content.render() for content in page.content.main],
+            [
+                (
+                    [
+                        "content/section/nomedia_default.html",
+                        "content/section/nomedia.html",
+                        "content/section/default.html",
+                        "content/section/default.html",
+                    ],
+                    {"content": page.content.main[0]},
+                )
+            ],
+        )
+
+    def test_enforce_leaf(self):
+        leaf = self.create_page("Leaf", template_key="leaf", active=True)
+        below = self.create_page("Below", parent=leaf, active=True)
+        other = self.create_page("Other", active=True)
+        self.login()
+
+        error = "This page does not allow attachment of child pages"
+        for kwargs in [
+            {"active": "1"},
+            {"active": "1", "override_url": "/somewhere/"},
+            {},  # inactive
+        ]:
+            response = self.create_page_through_admin("New", parent=leaf.pk, **kwargs)
+            self.assertContains(response, error)
+        self.assertFalse(Page.objects.filter(title="New").exists())
+
+        # Pages below a leaf page can still be edited
+        response = self.create_page_through_admin(
+            "Below",
+            parent=leaf.pk,
+            active="1",
+            override_url="/below/",
+            path=f"{below.pk}/change/",
+        )
+        self.assertRedirects(response, "/admin/page/page/")
+
+        # ... but not moved below one
+        response = self.create_page_through_admin(
+            "Other", parent=leaf.pk, active="1", path=f"{other.pk}/change/"
+        )
+        self.assertContains(response, error)
+
+        def move(**data):
+            return self.client.post(
+                "/admin/page/page/",
+                {"__cmd": "move_node", **data},
+                headers={"x-requested-with": "XMLHttpRequest"},
+            )
+
+        response = move(position="last-child", cut_item=other.pk, pasted_on=leaf.pk)
+        self.assertContains(response, "FAIL")
+        response = move(position="left", cut_item=other.pk, pasted_on=below.pk)
+        self.assertContains(response, "FAIL")
+        self.assertIsNone(Page.objects.get(pk=other.pk).parent)
+
+        # Reordering below the leaf page is allowed
+        second = self.create_page("Second", parent=leaf, active=True)
+        response = move(position="left", cut_item=second.pk, pasted_on=below.pk)
+        self.assertContains(response, "OK")
+
     def test_07_tree_editor_toggle_boolean(self):
         self.create_default_page_set()
 
@@ -382,6 +557,9 @@ class PagesTestCase(TestCase):
             "categoriescontent_set-TOTAL_FORMS": 0,
             "categoriescontent_set-INITIAL_FORMS": 0,
             "categoriescontent_set-MAX_NUM_FORMS": 10,
+            "sectioncontent_set-TOTAL_FORMS": 0,
+            "sectioncontent_set-INITIAL_FORMS": 0,
+            "sectioncontent_set-MAX_NUM_FORMS": 10,
         }
         data.update(kwargs)
 
@@ -1325,6 +1503,64 @@ class PagesTestCase(TestCase):
             self.client.get("/admin/page/page/add/?parent=2").status_code, 200
         )
 
+    def test_add_translation(self):
+        self.create_default_page_set()
+        original = Page.objects.get(pk=1)
+        original.rawcontent_set.create(region="main", ordering=0, text="Hello")
+        self.login()
+
+        self.assertEqual(
+            self.client.get("/admin/page/page/add/?parent=abc").status_code, 200
+        )
+
+        # Malformed and unknown pks are ignored
+        for pk in ["abc", "42"]:
+            response = self.client.get(
+                f"/admin/page/page/add/?translation_of={pk}&language=de"
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertNotIn("adding_translation", response.context)
+
+        # Pages hidden by the admin's queryset are ignored too
+        # Extensions wrap the instance's get_queryset
+        modeladmin = admin.site._registry[Page]
+        get_queryset = modeladmin.get_queryset
+        with mock.patch.object(
+            modeladmin,
+            "get_queryset",
+            lambda request: get_queryset(request).exclude(pk=1),
+        ):
+            response = self.client.get(
+                "/admin/page/page/add/?translation_of=1&language=de"
+            )
+            self.assertNotIn("adding_translation", response.context)
+
+            self.create_page_through_admin(
+                "Hidden",
+                slug="hidden",
+                language="de",
+                query="?translation_of=1&language=de",
+                _copy_content_from_original="1",
+            )
+            self.assertFalse(Page.objects.get(slug="hidden").rawcontent_set.exists())
+
+        response = self.client.get("/admin/page/page/add/?translation_of=1&language=de")
+        self.assertTrue(response.context["adding_translation"])
+        self.create_page_through_admin(
+            "Visible",
+            slug="visible",
+            language="de",
+            query="?translation_of=1&language=de",
+            _copy_content_from_original="1",
+        )
+        self.assertEqual(
+            [
+                content.text
+                for content in Page.objects.get(slug="visible").rawcontent_set.all()
+            ],
+            ["Hello"],
+        )
+
     def test_27_cached_url_clash(self):
         self.create_default_page_set()
 
@@ -1582,6 +1818,34 @@ class PagesTestCase(TestCase):
 
         feincms_settings.FEINCMS_ALLOW_EXTRA_PATH = old
 
+    def test_redirect_to_unknown_model(self):
+        self.create_page(
+            title="redirect", redirect_to="nosuchapp.nosuchmodel:1", active=True
+        )
+        # The raw value is used as the target, and Django refuses to redirect
+        # to its "nosuchapp.nosuchmodel" scheme
+        self.assertEqual(self.client.get("/redirect/").status_code, 400)
+
+    def test_redirect_to_widget_label(self):
+        self.create_default_page_set()
+        user = User.objects.get(username="test")
+        self.login()
+
+        def change_form(redirect_to):
+            Page.objects.filter(pk=2).update(redirect_to=redirect_to)
+            response = self.client.get("/admin/page/page/2/change/")
+            self.assertEqual(response.status_code, 200)
+            return response
+
+        self.assertContains(
+            change_form("page.page:1"), '<strong><a href="/test-page/">Test page</a>'
+        )
+        self.assertContains(
+            change_form(f"auth.user:{user.pk}"), "<strong>test</strong>"
+        )
+        for redirect_to in ["nosuchapp.nosuchmodel:1", "page.page:42", "/test-page/"]:
+            self.assertNotContains(change_form(redirect_to), '<a href="/test-page/">')
+
     def test_35_redirect_to_inactive_translation(self):
         welcome = self.create_page(title="welcome", active=True, language="en")
         self.create_page(
@@ -1616,6 +1880,27 @@ class PagesTestCase(TestCase):
         page.save()
         response = self.client.get("/sitemap.xml")
         self.assertContains(response, "<url>", status_code=200)
+
+    def test_sitemap_below_inactive_pages(self):
+        from feincms.module.page.sitemap import PageSitemap
+
+        root = self.create_page("Root", active=True)
+        inactive = self.create_page("Inactive", parent=root, active=False)
+        self.create_page("Below inactive", parent=inactive, active=True)
+        child = self.create_page("Child", parent=root, active=True)
+        self.create_page("Grandchild", parent=child, active=True)
+        self.create_page("Other root", active=False)
+
+        pages = PageSitemap(queryset=Page.objects.all()).items()
+        self.assertEqual(
+            [page.title for page in pages], ["Root", "Child", "Grandchild"]
+        )
+        self.assertEqual(
+            [page.title for page in pages],
+            [page.title for page in Page.objects.all() if page.is_active()],
+        )
+        with self.assertNumQueries(2):
+            PageSitemap(queryset=Page.objects.all()).items()
 
     def test_37_invalid_parent(self):
         self.create_default_page_set()

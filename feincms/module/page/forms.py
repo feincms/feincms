@@ -6,33 +6,28 @@ import re
 
 from django.apps import apps
 from django.contrib.admin.widgets import ForeignKeyRawIdWidget
+from django.core.exceptions import ValidationError
 from django.forms.models import model_to_dict
-from django.utils.safestring import mark_safe
+from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 from mptt.forms import MPTTAdminForm
 
+from feincms.utils import get_model_instance, match_model_string
+
 
 class RedirectToWidget(ForeignKeyRawIdWidget):
-    def label_for_value(self, value):
-        match = re.match(
-            # XXX this regex would be available as .models.REDIRECT_TO_RE
-            r"^(?P<app_label>\w+).(?P<model_name>\w+):(?P<pk>\d+)$",
-            value,
-        )
-
-        if match:
-            matches = match.groupdict()
-            model = apps.get_model(matches["app_label"], matches["model_name"])
-            try:
-                instance = model._default_manager.get(pk=int(matches["pk"]))
-                return (
-                    f"&nbsp;<strong>{instance} ({instance.get_absolute_url()})</strong>"
-                )
-
-            except model.DoesNotExist:
-                pass
-
-        return ""
+    def label_and_url_for_value(self, value):
+        """
+        Show the object referenced by ``app_label.model_name:pk`` values
+        """
+        match = match_model_string(value) if value else None
+        instance = get_model_instance(*match) if match else None
+        if instance is None:
+            return "", ""
+        try:
+            return str(instance), instance.get_absolute_url()
+        except AttributeError:
+            return str(instance), ""
 
 
 # ------------------------------------------------------------------------
@@ -78,7 +73,7 @@ class PageAdminForm(MPTTAdminForm):
                     if page.template.child_template:
                         data["template_key"] = page.template.child_template
                     kwargs["initial"] = data
-                except self.page_model.DoesNotExist:
+                except (ValueError, ValidationError, self.page_model.DoesNotExist):
                     pass
 
             elif "translation_of" in kwargs["initial"]:
@@ -117,7 +112,7 @@ class PageAdminForm(MPTTAdminForm):
             # and that's good enough for us.
             field = self.page_model._meta.get_field("parent")
             self.fields["redirect_to"].widget = RedirectToWidget(
-                field.remote_field if hasattr(field, "remote_field") else field.rel,
+                field.remote_field,
                 modeladmin.admin_site,
             )
 
@@ -136,8 +131,11 @@ class PageAdminForm(MPTTAdminForm):
                     choices.append(
                         (
                             template.key,
-                            mark_safe(
-                                f'<img src="{template.preview_image}" alt="{template.key}" /> {template.title}'
+                            format_html(
+                                '<img src="{}" alt="{}" /> {}',
+                                template.preview_image,
+                                template.key,
+                                template.title,
                             ),
                         )
                     )
@@ -165,6 +163,20 @@ class PageAdminForm(MPTTAdminForm):
         sites_is_installed = apps.is_installed("django.contrib.sites")
         if sites_is_installed and "site" in cleaned_data:
             active_pages = active_pages.filter(site=cleaned_data["site"])
+
+        # Check the parent when a page is attached to it, but don't stop
+        # editing pages which are below a leaf page already
+        parent = cleaned_data.get("parent")
+        if (
+            parent
+            and parent.pk != self.instance.parent_id
+            and parent.template.enforce_leaf
+        ):
+            self._errors["parent"] = self.error_class(
+                [_("This page does not allow attachment of child pages")]
+            )
+            del cleaned_data["parent"]
+            return cleaned_data
 
         # Convert PK in redirect_to field to something nicer for the future
         redirect_to = cleaned_data.get("redirect_to")
@@ -210,12 +222,6 @@ class PageAdminForm(MPTTAdminForm):
                 [_("This URL is already taken by another active page.")]
             )
             del cleaned_data["active"]
-
-        if parent and parent.template.enforce_leaf:
-            self._errors["parent"] = self.error_class(
-                [_("This page does not allow attachment of child pages")]
-            )
-            del cleaned_data["parent"]
 
         return cleaned_data
 

@@ -21,9 +21,14 @@ class MediaCategoryAdminForm(forms.ModelForm):
         fields = "__all__"
 
     def clean_parent(self):
+        # Categories have two levels: only root categories can be chosen as
+        # parents (limit_choices_to), and categories with subcategories have
+        # to stay at the root.
         data = self.cleaned_data["parent"]
-        if data is not None and self.instance in data.path_list():
-            raise forms.ValidationError(_("This would create a loop in the hierarchy"))
+        if data is not None and self.instance.pk and self.instance.children.exists():
+            raise forms.ValidationError(
+                _("Categories with subcategories cannot have a parent.")
+            )
 
         return data
 
@@ -46,7 +51,9 @@ class MediaFileAdminForm(forms.ModelForm):
 
         if settings.FEINCMS_MEDIAFILE_OVERWRITE and self.instance.id:
             field = self.instance.file.field
-            if not hasattr(field, "_feincms_generate_filename_patched"):
+            # Check the method, not the field: MediaFile.reconfigure() might
+            # have replaced it since
+            if not getattr(field.generate_filename, "_feincms_overwrite", False):
                 original_generate = field.generate_filename
 
                 def _gen_fname(instance, filename):
@@ -59,8 +66,8 @@ class MediaFileAdminForm(forms.ModelForm):
 
                     return original_generate(instance, filename)
 
+                _gen_fname._feincms_overwrite = True
                 field.generate_filename = _gen_fname
-                field._feincms_generate_filename_patched = True
 
     def clean_file(self):
         if settings.FEINCMS_MEDIAFILE_OVERWRITE and self.instance.id:

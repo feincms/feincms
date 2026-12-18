@@ -8,13 +8,15 @@
 
 
 import json
-import os
+import logging
 import posixpath
-import time
+import shutil
+import tempfile
 import zipfile
+from datetime import timedelta
 from typing import IO
 
-from django.conf import settings as django_settings
+from django.core.files import File
 from django.core.files.base import ContentFile
 from django.template.defaultfilters import slugify
 from django.utils import timezone
@@ -22,6 +24,8 @@ from django.utils.crypto import get_random_string
 
 from .models import Category, MediaFile, MediaFileTranslation
 
+
+logger = logging.getLogger(__name__)
 
 # ------------------------------------------------------------------------
 export_magic = "feincms-export-01"
@@ -166,28 +170,31 @@ def _import_entry(
         return False
 
     fname, ext = posixpath.splitext(bname)
-    target_fname = f"{slugify(fname)}{ext.lower()}"
+    # slugify() drops everything but ASCII letters and digits, which might
+    # leave nothing at all (e.g. "中文.jpg")
+    target_fname = f"{slugify(fname) or 'file'}{ext.lower()}"
     target_path = posixpath.join(_sanitized_dir(zi.filename), target_fname)
 
     # An entry without usable metadata (e.g. a file added to an export later
     # on) is imported like an entry of a plain zip file.
     entry_info = _json_or_empty(zi.comment) if is_export_file else {}
 
+    # By ZipInfo, not by name: with duplicate names, a name always reads the
+    # last entry. Read before deleting anything below, so that a corrupt entry
+    # doesn't cost the existing file.
+    content = ContentFile(z.read(zi))
+
     mf = None
     if overwrite:
-        try:
-            mf = MediaFile.objects.get(file=target_path)
+        # The file field isn't unique
+        mf = MediaFile.objects.filter(file=target_path).first()
+        if mf is not None:
             mf.file.delete(save=False)
-        except MediaFile.DoesNotExist:
-            mf = None
 
     if mf is None:
         mf = MediaFile()
     # The column is NOT NULL
     mf.copyright = entry_info.get("copyright") or ""
-    # By ZipInfo, not by name: with duplicate names, a name always reads the
-    # last entry
-    content = ContentFile(z.read(zi))
     if overwrite:
         # Store the file at its path from the ZIP file instead of the field's
         # upload_to. (Don't change upload_to, it is shared by all media
@@ -264,28 +271,69 @@ def import_zipfile(
 
 
 # ------------------------------------------------------------------------
+EXPORT_DIR = "feincms_exports"
+EXPORT_MAX_AGE = timedelta(days=1)
+
+
 def export_zipfile(site, queryset):
+    """
+    Export the media files to a ZIP file in the media files' storage and
+    return its name
+    """
+    storage = MediaFile._meta.get_field("file").storage
+    _delete_old_exports(storage)
+
+    # The storage is usually publicly served. The random part (25 chars of
+    # a-z0-9, about 129 bits) makes the URL unguessable; only the admin user
+    # who is redirected there learns it.
     now = timezone.now()
-    # The export lands in MEDIA_ROOT, which is usually publicly served. The
-    # random part (25 chars of a-z0-9, about 129 bits) makes the URL
-    # unguessable; only the admin user who is redirected there learns it.
     nonce = get_random_string(25, "abcdefghijklmnopqrstuvwxyz0123456789")
     zip_name = f"export_{slugify(site.domain)}_{now:%Y%m%d}_{nonce}.zip"
 
-    with zipfile.ZipFile(
-        os.path.join(django_settings.MEDIA_ROOT, zip_name), "w", allowZip64=True
-    ) as zip_file:
-        _write_export(zip_file, queryset)
+    # Built locally first, the storage might not support writing in place
+    # (e.g. S3)
+    with tempfile.TemporaryFile() as tmp:
+        with zipfile.ZipFile(tmp, "w") as zip_file:
+            _write_export(zip_file, queryset)
+        tmp.seek(0)
+        return storage.save(posixpath.join(EXPORT_DIR, zip_name), File(tmp))
 
-    return zip_name
+
+def _delete_old_exports(storage):
+    try:
+        _dirs, files = storage.listdir(EXPORT_DIR)
+    except (NotImplementedError, OSError):
+        # Missing directory or a storage which can't list
+        return
+
+    cutoff = timezone.now() - EXPORT_MAX_AGE
+    for name in files:
+        if not name.startswith("export_"):
+            continue
+        path = posixpath.join(EXPORT_DIR, name)
+        try:
+            if storage.get_modified_time(path) < cutoff:
+                storage.delete(path)
+        except (NotImplementedError, OSError):
+            logger.warning("Could not delete the old export %s", path, exc_info=True)
 
 
 def _write_export(zip_file, queryset):
+    queryset = queryset.prefetch_related("categories", "translations")
+
+    # Category.path_list() climbs up the parents one query at a time
+    path_lists = {}
+
+    def path_list(cat):
+        if cat.pk not in path_lists:
+            path_lists[cat.pk] = cat.path_list()
+        return path_lists[cat.pk]
+
     # Save the used categories in the zip file's global comment
     used_categories = set()
     for mf in queryset:
         for cat in mf.categories.all():
-            used_categories.update(cat.path_list())
+            used_categories.update(path_list(cat))
 
     info = {
         "export_magic": export_magic,
@@ -295,7 +343,7 @@ def _write_export(zip_file, queryset):
                 "title": cat.title,
                 "slug": cat.slug,
                 "parent": cat.parent_id or 0,
-                "level": len(cat.path_list()),
+                "level": len(path_list(cat)),
             }
             for cat in used_categories
         ],
@@ -303,7 +351,6 @@ def _write_export(zip_file, queryset):
     zip_file.comment = json.dumps(info).encode()
 
     for mf in queryset:
-        ctime = time.localtime(os.stat(mf.file.path).st_ctime)
         info = json.dumps(
             {
                 "copyright": mf.copyright,
@@ -319,20 +366,21 @@ def _write_export(zip_file, queryset):
             }
         )
 
-        with open(mf.file.path, "rb") as file_data:
-            zip_info = zipfile.ZipInfo(
-                filename=mf.file.name,
-                date_time=(
-                    ctime.tm_year,
-                    ctime.tm_mon,
-                    ctime.tm_mday,
-                    ctime.tm_hour,
-                    ctime.tm_min,
-                    ctime.tm_sec,
-                ),
-            )
-            zip_info.comment = info.encode()
-            zip_file.writestr(zip_info, file_data.read())
+        zip_info = zipfile.ZipInfo(
+            filename=mf.file.name, date_time=_modified_time(mf).timetuple()[:6]
+        )
+        zip_info.comment = info.encode()
+        with mf.file.open("rb") as src, zip_file.open(zip_info, "w") as dest:
+            shutil.copyfileobj(src, dest)
 
 
-# ------------------------------------------------------------------------
+def _modified_time(mf):
+    """
+    Return the local modification time of the media file's file, or its
+    creation date if the storage doesn't know it
+    """
+    try:
+        dt = mf.file.storage.get_modified_time(mf.file.name)
+    except (NotImplementedError, OSError):
+        dt = mf.created
+    return timezone.localtime(dt) if timezone.is_aware(dt) else dt

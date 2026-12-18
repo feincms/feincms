@@ -5,7 +5,6 @@ Track the modification date for objects.
 """
 
 from email.utils import mktime_tz, parsedate_tz
-from time import mktime
 
 from django.db import models
 from django.db.models.signals import pre_save
@@ -30,7 +29,7 @@ def pre_save_handler(sender, instance, **kwargs):
 
 # ------------------------------------------------------------------------
 def dt_to_utc_timestamp(dt):
-    return int(mktime(dt.timetuple()))
+    return int(dt.timestamp())
 
 
 class Extension(extensions.Extension):
@@ -44,7 +43,7 @@ class Extension(extensions.Extension):
             models.DateTimeField(_("modification date"), null=True, editable=False),
         )
 
-        self.model.last_modified = lambda p: p.modification_date
+        self.model.last_modified = lambda p, request=None: p.modification_date
 
         pre_save.connect(pre_save_handler, sender=self.model)
 
@@ -55,8 +54,12 @@ def last_modified_response_processor(page, request, response):
     if "no-cache" in response.get("Cache-Control", ""):
         return
 
+    last_modified = page.last_modified()
+    if last_modified is None:
+        return
+
     # If we already have a Last-Modified, take the later one
-    last_modified = dt_to_utc_timestamp(page.last_modified())
+    last_modified = dt_to_utc_timestamp(last_modified)
     if response.has_header("Last-Modified"):
         last_modified = max(
             last_modified, mktime_tz(parsedate_tz(response["Last-Modified"]))

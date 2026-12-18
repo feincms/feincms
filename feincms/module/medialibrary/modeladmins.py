@@ -2,10 +2,11 @@
 # ------------------------------------------------------------------------
 
 
+import logging
 import os
+import zipfile
 
 from django import forms
-from django.conf import settings as django_settings
 from django.contrib import admin, messages
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.contrib.auth.decorators import permission_required
@@ -27,6 +28,9 @@ from .forms import MediaCategoryAdminForm, MediaFileAdminForm
 from .models import Category, MediaFileTranslation
 from .thumbnail import admin_thumbnail
 from .zip import import_zipfile
+
+
+logger = logging.getLogger(__name__)
 
 
 # -----------------------------------------------------------------------
@@ -94,11 +98,13 @@ def save_as_zipfile(modeladmin, request, queryset):
     try:
         zip_name = export_zipfile(site, queryset)
         messages.info(request, _("ZIP file exported as %s") % zip_name)
-    except Exception as e:
-        messages.error(request, _("ZIP file export failed: %s") % str(e))
+    except OSError as e:
+        logger.warning("ZIP file export failed", exc_info=True)
+        messages.error(request, _("ZIP file export failed: %s") % e)
         return
 
-    return HttpResponseRedirect(os.path.join(django_settings.MEDIA_URL, zip_name))
+    storage = modeladmin.model._meta.get_field("file").storage
+    return HttpResponseRedirect(storage.url(zip_name))
 
 
 # ------------------------------------------------------------------------
@@ -208,15 +214,28 @@ class MediaFileAdmin(ExtensionModelAdmin):
     @csrf_protect
     @permission_required("medialibrary.add_mediafile")
     def bulk_upload(request):
-        if request.method == "POST" and "data" in request.FILES:
+        # The form's checkbox has no value, so browsers send "on"
+        overwrite = request.POST.get("overwrite") == "on"
+        if overwrite and not request.user.has_perms(
+            ["medialibrary.change_mediafile", "medialibrary.delete_mediafile"]
+        ):
+            messages.error(
+                request,
+                _("You do not have permission to overwrite existing media files."),
+            )
+        elif request.method == "POST" and "data" in request.FILES:
             try:
                 count = import_zipfile(
                     request.POST.get("category"),
-                    request.POST.get("overwrite", False),
+                    overwrite,
                     request.FILES["data"],
                 )
                 messages.info(request, _("%d files imported") % count)
-            except Exception as e:
+            except Category.DoesNotExist:
+                messages.error(request, _("ZIP import failed: Unknown category."))
+            except (zipfile.BadZipFile, OSError, ValueError) as e:
+                # ValueError: a malformed category id
+                logger.warning("ZIP import failed", exc_info=True)
                 messages.error(request, _("ZIP import failed: %s") % e)
         else:
             messages.error(request, _("No input file given"))

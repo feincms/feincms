@@ -1,13 +1,24 @@
+from datetime import UTC, datetime
+from unittest import mock
+
 from django.conf import settings as django_settings
 from django.contrib.sites.models import Site
+from django.http import HttpResponse
 from django.template.defaultfilters import slugify
 from django.test import RequestFactory, TestCase
+from django.utils import translation
 
+from feincms import settings as feincms_settings
+from feincms.extensions.changedate import (
+    dt_to_utc_timestamp,
+    last_modified_response_processor,
+)
 from feincms.extensions.translations import (
     translation_set_language,
     user_has_language_set,
 )
-from feincms.module.page.models import Page
+from feincms.module.page.models import BasePage, Page
+from feincms.module.page.processors import etag_request_processor
 
 
 class TranslationTestCase(TestCase):
@@ -63,6 +74,19 @@ class TranslationTestCase(TestCase):
         # TODO:  add request tests
         # with translation.override('de'):
 
+    def test_redirect_to_target_without_request(self):
+        Page.objects.update(active=True)
+        redirect = self.create_page(
+            "Redirect", active=True, redirect_to=self.page_en.get_absolute_url()
+        )
+        with mock.patch.object(
+            feincms_settings, "FEINCMS_FRONTEND_LANGUAGES", ["en", "de"]
+        ):
+            with translation.override("de"):
+                self.assertEqual(redirect.get_navigation_url(), "/testseite/")
+            with translation.override("en"):
+                self.assertEqual(redirect.get_navigation_url(), "/test-page/")
+
     def test_user_has_language_set_ignores_session(self):
         factory = RequestFactory()
         request = factory.get(self.page_en.get_navigation_url())
@@ -111,3 +135,27 @@ class TranslationTestCase(TestCase):
                 request = factory.get("/", {"x": 1}, PATH_INFO=path)
                 response = translation_set_language(request, "de")
                 self.assertEqual(response["Location"], location)
+
+
+class ChangedateTestCase(TestCase):
+    def test_dt_to_utc_timestamp(self):
+        # The test settings use TIME_ZONE = "Europe/Zurich"
+        self.assertEqual(
+            dt_to_utc_timestamp(datetime(2026, 1, 1, tzinfo=UTC)), 1767225600
+        )
+
+    def test_last_modified_response_processor(self):
+        page = Page(modification_date=None)
+        response = HttpResponse()
+        last_modified_response_processor(page, None, response)
+        self.assertFalse(response.has_header("Last-Modified"))
+
+        page.modification_date = datetime(2026, 1, 1, tzinfo=UTC)
+        last_modified_response_processor(page, None, response)
+        self.assertEqual(response["Last-Modified"], "Thu, 01 Jan 2026 00:00:00 GMT")
+
+    def test_etag_request_processor_without_changedate(self):
+        page = Page()
+        request = RequestFactory().get("/")
+        with mock.patch.object(Page, "last_modified", BasePage.last_modified):
+            self.assertIsNone(etag_request_processor(page, request))

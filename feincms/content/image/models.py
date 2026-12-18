@@ -15,7 +15,7 @@ from feincms.utils.tuple import AutoRenderTuple
 
 class ImageContent(models.Model):
     # You should probably use
-    # `feincms.content.medialibrary.models.MediaFileContent` instead.
+    # `feincms.module.medialibrary.contents.MediaFileContent` instead.
 
     """
     Create an ImageContent like this::

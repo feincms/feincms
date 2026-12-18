@@ -315,7 +315,7 @@
         const $button = $('<a href="#" class="actionbutton" />')
         $button.attr("title", CONTENT_NAMES[c.type])
 
-        $button.addClass(c.cssclass ? c.cssclass : c.type).bind(
+        $button.addClass(c.cssclass ? c.cssclass : c.type).on(
           "click",
           ((c) => () => {
             const fieldset = ItemEditor.add_content_to_current(c.type)
@@ -656,7 +656,7 @@
     }
   })
 
-  $(window).load(init_contentblocks)
+  $(window).on("load", init_contentblocks)
 
   // externally accessible helpers
   window.ItemEditor = {

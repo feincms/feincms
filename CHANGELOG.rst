@@ -6,6 +6,140 @@ Change log
 Next version
 ~~~~~~~~~~~~
 
+Thanks to Martin J. Laubach for the code review which found the problems fixed
+in this version.
+
+- Dropped support for Django 4.2. Django 5.2 or better is required now.
+- Removed the modules which only raised a ``DeprecationWarning`` pointing to
+  the new import path: ``feincms.module.extensions.*`` (use
+  ``feincms.extensions.*``), ``feincms.content.medialibrary.models`` (use
+  ``feincms.module.medialibrary.contents``) and ``feincms.views.decorators``
+  (use ``feincms.content.application.models``).
+- Deprecated importing ApplicationContent and its helpers from
+  ``feincms.apps``; import them from ``feincms.content.application.models``.
+- **Security:** Overwriting existing media files with the media library's ZIP
+  import also requires the permissions to change and delete media files; before,
+  the permission to add media files was enough.
+- **Security:** Moving a node in the tree editor also requires the permission
+  to change its new parent; before, only the moved node was checked. Unknown
+  or malformed node ids return a 400 response instead of a server error.
+- ``feincms.shortcuts.render_to_response_best_match`` works again; it called a
+  manager method removed in FeinCMS 1.4.
+- Pages with a ``SectionContent`` no longer crash with a ``TypeError`` when
+  their content is rendered.
+- Saving a ``SectionContent`` whose ``cleanse`` callable only takes the HTML no
+  longer crashes with an ``AttributeError`` (a Python 2 leftover).
+- ``feincms_load_singleton`` and ``feincms_singleton_url`` log a warning when
+  they can't load the singleton with ``DEBUG = False``; before, they silently
+  returned nothing or ``#broken-link``. ``get_singleton()`` no longer uses an
+  ``assert`` to check that the template is a singleton, which ``python -O``
+  would have skipped.
+- The media library's ZIP import reads an entry before deleting the file it
+  overwrites; before, a corrupt entry left the media file without its file.
+- The page admin looks up the original of a new translation
+  (``?translation_of=``) through its ``get_queryset()``, so it neither shows
+  nor copies the content of pages hidden from the user. Malformed values of
+  ``translation_of`` and ``parent`` are ignored instead of crashing the add
+  view.
+- Inlines created by ``admin_translationinline()`` are named after the
+  translation model, e.g. ``MediaFileTranslationInline``; before, all of them
+  were called ``ModelBaseInline``.
+- The ``thumbnail`` and ``cropscale`` filters regenerate thumbnails when the
+  original image is newer; they called a storage method removed in Django 2.0,
+  so thumbnails were never updated.
+- The ``cropscale`` filter converts images with transparency to RGB when the
+  thumbnail is a JPEG; before, it failed and returned the original image.
+- ``etag_request_processor`` no longer crashes with a ``TypeError`` when the
+  changedate extension isn't registered: ``Page.last_modified()`` takes an
+  optional ``request`` now, with and without the extension.
+- The changedate extension's ``Last-Modified`` header is correct when
+  ``TIME_ZONE`` isn't UTC; before, it was off by the time zone's UTC offset. Pages without
+  a modification date no longer crash ``last_modified_response_processor``.
+- The ``medialibrary_orphans`` management command works with a ``MEDIA_ROOT``
+  which is a ``pathlib.Path`` or lacks a trailing slash; before, it crashed or
+  reported every file as orphaned.
+- The media library's ZIP import names files ``file.<ext>`` when nothing of
+  their name survives ``slugify()`` (e.g. ``中文.jpg``); before, they became
+  hidden files such as ``.jpg``. Overwriting no longer crashes when several
+  media files share the same file.
+- ``debug_sql_queries_response_processor`` labels the total query time with
+  ``s`` instead of ``ms``; Django records it in seconds.
+- Navigations containing a page which redirects to another page no longer
+  crash with a ``TypeError`` when ``FEINCMS_FRONTEND_LANGUAGES`` is set. The
+  translations extension uses the active language to translate redirect
+  targets when there's no request.
+- Pages whose ``redirect_to`` names an unknown model (e.g. one which has been
+  removed) no longer crash with a ``LookupError``; ``get_model_instance()``
+  returns ``None`` for them.
+- The page admin shows the object referenced by ``redirect_to`` next to the
+  field again; the widget overrode a method Django stopped calling in 2.1.
+- ``Page.objects.best_match_for_path()`` (and therefore the frontend with
+  ``best_match=True``) continues with shorter paths when the longest match is
+  below an inactive page; before, it gave up and the request ended in a 404.
+- Contents nested too deeply render as an empty string; before,
+  ``feincms_render_region`` crashed with a ``TypeError`` and
+  ``feincms_render_content`` rendered ``None``.
+- ``FEINCMS_MEDIAFILE_OVERWRITE`` keeps working after
+  ``MediaFile.reconfigure(upload_to=...)``; before, files replaced after such a
+  call got a new name when the media file admin had been used before it.
+- ``Last-Modified`` and ``Expires`` headers copied from the responses of
+  application contents are correct when ``TIME_ZONE`` isn't UTC; before, they
+  were off by the time zone's UTC offset. Malformed values are ignored instead
+  of crashing.
+- ``lookup_translations(language_code)`` caches the translations it finds under
+  the language it was asked for; before, it used the active language, so a
+  later ``get_translation()`` could return a translation in the wrong language.
+- ``redirect_to`` values only reference objects when app label and model name
+  are separated by a dot; before, any character matched (e.g. ``pageXpage:1``).
+- Raised the minimum version of Pillow to 9.1, which added the
+  ``Image.Resampling`` enum the thumbnailers use.
+- The ``medialibrary_to_filer`` management command supports custom user models
+  and reports missing content types with an error instead of an
+  ``AssertionError`` when it is loaded.
+- The admin builds its HTML snippets with ``format_html()``, so values such
+  as object URLs in the tree editor and template titles are escaped.
+- The media library's ZIP export reads the media files through their storage
+  and streams them into the archive, so it no longer needs local file paths or
+  loads whole files into memory. Entries are dated with the files'
+  modification time (or the media file's creation date) instead of the inode
+  change time. The export runs a few queries instead of several per file.
+- ``PageSitemap`` checks whether the ancestors of pages are active in a
+  subquery instead of running one query per page.
+- The media library's ZIP export is saved to the media files' storage in a
+  ``feincms_exports/`` folder instead of the root of ``MEDIA_ROOT``, so it also
+  works with storages such as S3. Exports older than a day are deleted when
+  the next export runs. Exports created by earlier versions
+  (``export_*.zip`` in ``MEDIA_ROOT``) aren't deleted automatically.
+- The media library's ZIP import and export only report expected errors (a
+  broken ZIP file, an unknown category, storage errors) as admin messages, and
+  log them. Other exceptions aren't hidden behind a message anymore.
+- Templates with ``enforce_leaf`` are checked whenever a page is attached to a
+  page using them: when adding a page, when changing its parent and when
+  moving it in the tree editor. Before, pages with an ``override_url`` or
+  inactive pages skipped the check, the tree editor didn't check at all, and
+  editing a page checked its stored parent instead of the new one. Pages
+  already below such a page can still be edited.
+- ``ContactFormContent`` sends its mails from ``DEFAULT_FROM_EMAIL`` with the
+  visitor's address as ``Reply-To``; before, the visitor's address was the
+  sender, which fails SPF and DMARC checks on most hosts. Sending errors are
+  logged and shown in the form instead of being silently ignored. The default
+  form has a honeypot field (``website``), hidden by the default template:
+  submissions which fill it in aren't sent. Custom ``form.html`` templates
+  should hide the field too.
+- ``VideoContent`` embeds YouTube videos with an ``<iframe>`` instead of Flash
+  (with ``referrerpolicy="strict-origin-when-cross-origin"``, without a
+  referrer YouTube refuses to play the video).
+  The sf.tv portal has been removed (sf.tv doesn't exist anymore, and the
+  template always showed the same video); those links are rendered as links.
+- Media library categories with subcategories can't get a parent in the
+  admin anymore, which created a third level. Categories have two levels:
+  only root categories can be parents.
+- Documented how to switch the rich text editor to the bundled TinyMCE 7
+  template, and its GPL license. TinyMCE 4 stays the default.
+- **Security:** Updated the bundled jQuery from 1.11.3 to 3.7.1 and jQuery UI
+  from 1.10.3 to 1.13.3; the old versions have known XSS vulnerabilities.
+  Custom admin JavaScript using ``feincms.jQuery`` may need updates for
+  jQuery 3, e.g. ``.on("load", ...)`` instead of ``.load(...)``.
 - Pages moved to another parent in the page change form get the new URL, and
   so do their descendants; before, django-mptt 0.19+ restored the old one.
   ``Page.save(update_fields=[...])`` also saves the page's own URL when it

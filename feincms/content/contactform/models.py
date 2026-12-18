@@ -5,12 +5,21 @@ You can provide your own comment form by passing an additional
 ``form=YourClass`` argument to the ``create_content_type`` call.
 """
 
+import logging
+
 from django import forms
-from django.core.mail import send_mail
+from django.conf import settings
+from django.core.mail import EmailMessage
 from django.db import models
 from django.http import HttpResponseRedirect
 from django.template.loader import render_to_string
 from django.utils.translation import gettext_lazy as _
+
+
+logger = logging.getLogger(__name__)
+
+#: Name of the honeypot field: people don't see it, spam bots fill it in
+HONEYPOT = "website"
 
 
 class ContactForm(forms.Form):
@@ -19,6 +28,12 @@ class ContactForm(forms.Form):
     subject = forms.CharField(label=_("subject"))
 
     content = forms.CharField(widget=forms.Textarea, required=False, label=_("content"))
+
+    website = forms.CharField(
+        required=False,
+        label=_("Leave this field empty"),
+        widget=forms.TextInput(attrs={"autocomplete": "off", "tabindex": "-1"}),
+    )
 
 
 class ContactFormContent(models.Model):
@@ -48,17 +63,21 @@ class ContactFormContent(models.Model):
             form = self.form(request.POST)
 
             if form.is_valid():
-                send_mail(
-                    form.cleaned_data["subject"],
-                    render_to_string(
-                        "content/contactform/email.txt", {"data": form.cleaned_data}
-                    ),
-                    form.cleaned_data["email"],
-                    [self.email],
-                    fail_silently=True,
-                )
+                data = dict(form.cleaned_data)
+                if data.pop(HONEYPOT, None):
+                    # Pretend success, so that the bot doesn't try again
+                    return HttpResponseRedirect("?_cf_thanks=1")
 
-                return HttpResponseRedirect("?_cf_thanks=1")
+                try:
+                    self.send(data)
+                except OSError:  # Includes smtplib.SMTPException
+                    logger.exception("Sending the contact form failed")
+                    form.add_error(
+                        None,
+                        _("Your message could not be sent. Please try again later."),
+                    )
+                else:
+                    return HttpResponseRedirect("?_cf_thanks=1")
         else:
             initial = {"subject": self.subject}
             if request.user.is_authenticated:
@@ -72,6 +91,20 @@ class ContactFormContent(models.Model):
             {"content": self, "form": form},
             request=request,
         )
+
+    def send(self, data):
+        """
+        Send the form's data to ``self.email``. The mail comes from
+        ``DEFAULT_FROM_EMAIL``, so that it passes SPF and DMARC checks; replies
+        go to the address entered in the form.
+        """
+        EmailMessage(
+            data["subject"],
+            render_to_string("content/contactform/email.txt", {"data": data}),
+            settings.DEFAULT_FROM_EMAIL,
+            [self.email],
+            reply_to=[data["email"]],
+        ).send()
 
     def render(self, **kwargs):
         return getattr(self, "rendered_output", "")
