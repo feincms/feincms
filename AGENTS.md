@@ -15,6 +15,7 @@
 
 - Run the hooks with `prek` (not `pre-commit`), e.g. `prek run --all-files`.
 - Add user-facing changes to the "Next version" section of `CHANGELOG.rst`.
+  Don't add or change version headings, `make-release` bumps them.
 
 ## Commits
 
