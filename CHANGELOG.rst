@@ -31,6 +31,9 @@ in this version.
     django-mptt.
   - The tree editor template doesn't load ``feincms.jQuery`` and
     ``js.cookie.js`` anymore.
+- ``add_page_if_missing`` and ``render_to_response_best_match`` use the
+  page model set by ``FEINCMS_DEFAULT_PAGE_MODEL``; before, they always used
+  ``page.Page``.
 - ``copy_content_from()`` and ``replace_content_with()`` run in a
   transaction; before, a failing copy left the object with part of the
   content or, with ``replace_content_with()``, without any content.

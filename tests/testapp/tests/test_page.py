@@ -32,6 +32,7 @@ from feincms.models import ContentProxy
 from feincms.module.medialibrary.models import Category, MediaFile
 from feincms.module.page.extensions.navigation import PagePretender
 from feincms.module.page.models import Page
+from feincms.shortcuts import render_to_response_best_match
 from feincms.templatetags import feincms_page_tags
 from feincms.translations import short_language_code
 from feincms.utils import copy_model_instance
@@ -40,6 +41,17 @@ from .test_stuff import Empty
 
 
 # ------------------------------------------------------------------------
+class CustomPage(Page):
+    """
+    Stand-in for a project's own page model (``FEINCMS_DEFAULT_PAGE_MODEL``).
+    A proxy model, so it needs neither a table nor a migration.
+    """
+
+    class Meta:
+        app_label = "testapp"
+        proxy = True
+
+
 class PagesTestCase(TestCase):
     def setUp(self):
         u = User(username="test", is_active=True, is_staff=True, is_superuser=True)
@@ -403,8 +415,6 @@ class PagesTestCase(TestCase):
             )
 
     def test_render_to_response_best_match(self):
-        from feincms.shortcuts import render_to_response_best_match
-
         self.create_default_page_set()
         Page.objects.update(active=True)
         request = Empty()
@@ -1840,6 +1850,32 @@ class PagesTestCase(TestCase):
 
         ctx = add_page_if_missing(request)
         self.assertEqual(ctx["feincms_page"], request._feincms_page)
+
+    def test_30_custom_page_model(self):
+        self.create_default_page_set()
+        Page.objects.update(active=True)
+
+        def request():
+            request = Empty()
+            request.path_info = "/test-page/test-child-page/abcdef/"
+            return request
+
+        with mock.patch.object(
+            feincms_settings, "FEINCMS_DEFAULT_PAGE_MODEL", "testapp.CustomPage"
+        ):
+            ctx = add_page_if_missing(request())
+            with mock.patch("feincms.shortcuts.render") as render:
+                render_to_response_best_match(request(), "fragment.html")
+
+            with mock.patch.object(
+                CustomPage.objects,
+                "for_request",
+                side_effect=CustomPage.DoesNotExist,
+            ):
+                self.assertEqual(add_page_if_missing(request()), {})
+
+        self.assertIs(type(ctx["feincms_page"]), CustomPage)
+        self.assertIs(type(render.call_args.args[2]["feincms_page"]), CustomPage)
 
     def test_31_sites_framework_associating_with_single_site(self):
         self.login()
