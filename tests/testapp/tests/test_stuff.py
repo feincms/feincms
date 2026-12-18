@@ -14,6 +14,7 @@ from pathlib import Path
 from unittest import mock
 
 from django.conf import settings
+from django.contrib.auth.models import User
 from django.core import mail
 from django.core.exceptions import ImproperlyConfigured
 from django.core.files.base import ContentFile
@@ -21,7 +22,7 @@ from django.core.files.storage import default_storage
 from django.core.mail import EmailMessage
 from django.core.management import call_command
 from django.http import HttpResponse
-from django.test import TestCase, override_settings
+from django.test import RequestFactory, TestCase, override_settings
 from django.utils.encoding import force_str
 from PIL import Image
 
@@ -353,6 +354,27 @@ class ContactFormContentTest(TestCase):
         self.assertEqual(message.reply_to, ["visitor@example.org"])
         self.assertIn("Message", message.body)
         self.assertNotIn("website", message.body)
+
+    def test_initial_data_for_custom_user(self):
+        class CustomUser:
+            is_authenticated = True
+            contact = "user@example.com"
+
+            @classmethod
+            def get_email_field_name(cls):
+                return "contact"
+
+        content = self.content_type(email="office@example.com", subject="Hello")
+        request = RequestFactory().get("/")
+        request.user = CustomUser()
+        content.process(request)
+        self.assertIn('value="user@example.com"', content.render())
+
+        # Django's user model still fills in both
+        request.user = User(email="ann@example.com", first_name="Ann", last_name="Lee")
+        content.process(request)
+        self.assertIn('value="ann@example.com"', content.render())
+        self.assertIn('value="Ann Lee"', content.render())
 
     def test_mail_body_not_escaped(self):
         self.post(name="O'Brien <x> & co")

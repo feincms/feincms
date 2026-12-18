@@ -173,6 +173,9 @@ in this version.
   entered (``O&#x27;Brien &lt;…&gt;``). Projects with their own
   ``content/contactform/email.txt`` should wrap it in
   ``{% autoescape off %}``.
+- The contact form no longer crashes for logged-in users of custom user
+  models without ``get_full_name()`` or a field called ``email``; it uses
+  ``EMAIL_FIELD`` for the initial email address.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~

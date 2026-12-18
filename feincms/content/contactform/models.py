@@ -86,9 +86,13 @@ class ContactFormContent(models.Model):
                     return HttpResponseRedirect("?_cf_thanks=1")
         else:
             initial = {"subject": self.subject}
-            if request.user.is_authenticated:
-                initial["email"] = request.user.email
-                initial["name"] = request.user.get_full_name()
+            user = request.user
+            if user.is_authenticated:
+                # Custom user models don't have to provide get_full_name() or
+                # a field called email
+                initial["email"] = getattr(user, user.get_email_field_name(), "")
+                if hasattr(user, "get_full_name"):
+                    initial["name"] = user.get_full_name()
 
             form = self.form(initial=initial)
 
