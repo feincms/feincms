@@ -6,6 +6,12 @@ Change log
 Next version
 ~~~~~~~~~~~~
 
+- Pages moved to another parent in the page change form get the new URL, and
+  so do their descendants; before, django-mptt 0.19+ restored the old one.
+  ``Page.save(update_fields=[...])`` also saves the page's own URL when it
+  rewrites the descendants' URLs. Loading pages with ``only()`` or ``defer()``
+  no longer runs an extra query per page.
+
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~
 
