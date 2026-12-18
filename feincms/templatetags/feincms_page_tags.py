@@ -110,10 +110,14 @@ def feincms_nav(context, feincms_page, level=1, depth=1, group=None):
             parents.add(parent.id)
 
         def _parentactive_filter(iterable):
+            # Pages come in tree order, so parents are seen before their
+            # children. Only pages which are shown allow their children;
+            # inactive pages aren't in the queryset at all, so their children
+            # are skipped, and with them the grandchildren.
             for elem in iterable:
                 if elem.parent_id in parents:
                     yield elem
-                parents.add(elem.id)
+                    parents.add(elem.id)
 
         queryset = _parentactive_filter(queryset)
 
