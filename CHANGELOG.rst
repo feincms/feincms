@@ -37,27 +37,6 @@ and the tree editor toggling booleans of hidden objects.
   ``in_navigation``) look up the object through the admin's ``get_queryset()``,
   like the change view; before, objects hidden from a user by a custom
   ``get_queryset()`` could be toggled by their pk.
-- **Backwards incompatible:** The ``TreeEditor`` is now built on
-  django-mptt's ``DraggableMPTTAdmin`` (it requires django-mptt 0.24 or
-  better). The drag and drop, collapsing and keyboard navigation code
-  comes from django-mptt; FeinCMS keeps the
-  editable booleans, object permissions, ``indented_short_title`` and the
-  actions column. Changes:
-
-  - The drag handle and expand/collapse toggle live in a new first column,
-    ``tree_actions``. The ``#page_marker-<pk>`` and ``.drag_handle``
-    elements are gone; use ``.tree-node[data-pk]`` and ``.drag-handle``.
-  - The collapsed nodes are stored in the browser's local storage instead of
-    a cookie, so everybody starts with a collapsed tree once.
-  - "Expand tree" and "Collapse tree" are object tools instead of a
-    "Shortcuts" box in the filter sidebar.
-  - AJAX requests send ``cmd`` instead of ``__cmd`` (``__cmd`` still works).
-    Moves with unknown pks get a "FAIL" response instead of a 400.
-  - Moves are logged in the admin log.
-  - Pages are 2000 items long by default (``list_per_page``), as in
-    django-mptt.
-  - The tree editor template doesn't load ``feincms.jQuery`` and
-    ``js.cookie.js`` anymore.
 - ``Page.get_translation()`` returns the original for the original's
   language instead of raising ``DoesNotExist``, so redirect pages pointing to
   a translation lead to the original in the primary language.
@@ -247,6 +226,32 @@ and the tree editor toggling booleans of hidden objects.
 - The contact form no longer crashes for logged-in users of custom user
   models without ``get_full_name()`` or a field called ``email``; it uses
   ``EMAIL_FIELD`` for the initial email address.
+
+
+Features
+--------
+
+- **Backwards incompatible:** The ``TreeEditor`` is now built on
+  django-mptt's ``DraggableMPTTAdmin`` (it requires django-mptt 0.24 or
+  better). The drag and drop, collapsing and keyboard navigation code
+  comes from django-mptt; FeinCMS keeps the
+  editable booleans, object permissions, ``indented_short_title`` and the
+  actions column. Changes:
+
+  - The drag handle and expand/collapse toggle live in a new first column,
+    ``tree_actions``. The ``#page_marker-<pk>`` and ``.drag_handle``
+    elements are gone; use ``.tree-node[data-pk]`` and ``.drag-handle``.
+  - The collapsed nodes are stored in the browser's local storage instead of
+    a cookie, so everybody starts with a collapsed tree once.
+  - "Expand tree" and "Collapse tree" are object tools instead of a
+    "Shortcuts" box in the filter sidebar.
+  - AJAX requests send ``cmd`` instead of ``__cmd`` (``__cmd`` still works).
+    Moves with unknown pks get a "FAIL" response instead of a 400.
+  - Moves are logged in the admin log.
+  - Pages are 2000 items long by default (``list_per_page``), as in
+    django-mptt.
+  - The tree editor template doesn't load ``feincms.jQuery`` and
+    ``js.cookie.js`` anymore.
 
 v26.12.2 (2026-12-16)
 ~~~~~~~~~~~~~~~~~~~~~
