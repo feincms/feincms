@@ -9,7 +9,13 @@ Next version
 Thanks to Martin J. Laubach for the code review which found the problems fixed
 in this version.
 
+Thanks to Abdullah Bin Shawon for reporting the permission problems fixed in
+this version (preview, copying content to translations and symlinks).
+
 - Dropped support for Django 4.2. Django 5.2 or better is required now.
+- **Security:** The preview (``feincms.contrib.preview``) requires the
+  permission to view or change pages; before, every staff user could preview
+  every page by its pk, including inactive pages and pages of other sites.
 - **Backwards incompatible:** The ``TreeEditor`` is now built on
   django-mptt's ``DraggableMPTTAdmin`` (it requires django-mptt 0.23.1 or
   better). The drag and drop, collapsing and keyboard navigation code

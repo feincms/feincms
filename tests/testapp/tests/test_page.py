@@ -9,7 +9,7 @@ from unittest import mock
 from django import forms, template
 from django.conf import settings
 from django.contrib import admin
-from django.contrib.auth.models import AnonymousUser, User
+from django.contrib.auth.models import AnonymousUser, Permission, User
 from django.contrib.contenttypes.models import ContentType
 from django.contrib.sites.models import Site
 from django.core.cache import cache
@@ -1935,10 +1935,26 @@ class PagesTestCase(TestCase):
 
         self.login()
         self.assertEqual(self.client.get(page.get_absolute_url()).status_code, 404)
-        self.assertContains(
-            self.client.get(f"{page.get_absolute_url()}_preview/{page.pk}/"),
-            "Example content",
-        )
+        preview_url = f"{page.get_absolute_url()}_preview/{page.pk}/"
+        self.assertContains(self.client.get(preview_url), "Example content")
+
+        # Staff without a permission to see pages in the admin don't get
+        # previews
+        staff = User.objects.create_user("staff", password="staff", is_staff=True)
+        self.client.force_login(staff)
+        self.assertEqual(self.client.get(preview_url).status_code, 404)
+
+        for codename in ["view_page", "change_page"]:
+            staff.user_permissions.set(
+                [
+                    Permission.objects.get(
+                        codename=codename, content_type__app_label="page"
+                    )
+                ]
+            )
+            staff = User.objects.get(pk=staff.pk)  # Drop the permission cache
+            self.client.force_login(staff)
+            self.assertContains(self.client.get(preview_url), "Example content")
 
     def test_34_access(self):
         self.create_default_page_set()

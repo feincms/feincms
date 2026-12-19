@@ -1,3 +1,4 @@
+from django.contrib.auth import get_permission_codename
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 
@@ -30,8 +31,21 @@ class PreviewHandler(Handler):
 
         return page
 
+    def may_preview(self, request):
+        """
+        Only users who may see pages in the admin may preview them; being
+        staff isn't enough.
+        """
+        opts = self.page_model._meta
+        return request.user.is_staff and any(
+            request.user.has_perm(
+                f"{opts.app_label}.{get_permission_codename(action, opts)}"
+            )
+            for action in ("view", "change")
+        )
+
     def handler(self, request, *args, **kwargs):
-        if not request.user.is_staff:
+        if not self.may_preview(request):
             raise Http404("Not found (not allowed)")
         response = super().handler(request, *args, **kwargs)
         response["Cache-Control"] = "no-cache, must-revalidate, no-store, private"
