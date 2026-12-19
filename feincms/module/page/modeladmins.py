@@ -127,21 +127,28 @@ class PageAdmin(item_editor.ItemEditor, tree_editor.TreeEditor):
         )
         return actions
 
-    def _translation_of(self, request):
+    def _page_from_parameter(self, request, parameter):
         """
-        Return the page named by the ``translation_of`` parameter, if the user
-        may see it in this admin
+        Return the page named by a GET parameter, if the user may see it in
+        this admin
         """
         try:
-            return self.get_queryset(request).get(pk=request.GET["translation_of"])
-        except (ValueError, ValidationError, self.model.DoesNotExist):
+            return self.get_queryset(request).get(pk=request.GET[parameter])
+        except (KeyError, ValueError, ValidationError, self.model.DoesNotExist):
             return None
+
+    def _translation_of(self, request):
+        return self._page_from_parameter(request, "translation_of")
 
     def get_changeform_initial_data(self, request):
         initial = super().get_changeform_initial_data(request)
-        # The form prefills fields from the original translation
-        if "translation_of" in initial and self._translation_of(request) is None:
-            del initial["translation_of"]
+        # The form prefills fields from the parent and from the original
+        # translation
+        for parameter in ["parent", "translation_of"]:
+            if parameter in initial and (
+                self._page_from_parameter(request, parameter) is None
+            ):
+                del initial[parameter]
         return initial
 
     def add_view(self, request, **kwargs):

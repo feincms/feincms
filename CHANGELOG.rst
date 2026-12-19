@@ -37,6 +37,12 @@ and the tree editor toggling booleans of hidden objects.
   ``in_navigation``) look up the object through the admin's ``get_queryset()``,
   like the change view; before, objects hidden from a user by a custom
   ``get_queryset()`` could be toggled by their pk.
+- **Security:** More admin code only uses objects of the admin's
+  ``get_queryset()``, so pages and media categories hidden from a user by a
+  custom ``get_queryset()`` stay hidden: the preview, prefilling a new page
+  from ``?parent=``, the parent filter of the page list, and the categories of
+  the media library's ZIP upload, "Add to category" action and category
+  filter. Without a registered admin, they use the default manager as before.
 - ``Page.get_translation()`` returns the original for the original's
   language instead of raising ``DoesNotExist``, so redirect pages pointing to
   a translation lead to the original in the primary language.

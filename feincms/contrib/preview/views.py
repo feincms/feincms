@@ -1,3 +1,4 @@
+from django.contrib import admin
 from django.contrib.auth import get_permission_codename
 from django.http import Http404
 from django.shortcuts import get_object_or_404
@@ -23,7 +24,15 @@ class PreviewHandler(Handler):
         if len(self.args) < 2:
             return super().get_object()
 
-        page = get_object_or_404(self.page_model, pk=self.args[1])
+        # Through the admin's queryset if there is one: pages hidden there
+        # can't be previewed either.
+        modeladmin = admin.site._registry.get(self.page_model)
+        queryset = (
+            modeladmin.get_queryset(self.request)
+            if modeladmin
+            else self.page_model._default_manager.all()
+        )
+        page = get_object_or_404(queryset, pk=self.args[1])
         # Remove _preview/42/ from URL, the rest of the handler code should not
         # know that anything about previewing. Handler.prepare will still raise
         # a 404 if the extra_path isn't consumed by any content type

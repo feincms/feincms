@@ -44,6 +44,17 @@ class CategoryAdmin(admin.ModelAdmin):
 
 
 # ------------------------------------------------------------------------
+def categories_for(request):
+    """
+    Return the categories the user may see in the admin: through the category
+    admin's queryset, if it is registered
+    """
+    category_admin = admin.site._registry.get(Category)
+    if category_admin is None:
+        return Category.objects.all()
+    return category_admin.get_queryset(request)
+
+
 @admin.action(
     description=_("Add selected media files to category"),
     permissions=["change"],
@@ -51,7 +62,7 @@ class CategoryAdmin(admin.ModelAdmin):
 def assign_category(modeladmin, request, queryset):
     class AddCategoryForm(forms.Form):
         _selected_action = forms.CharField(widget=forms.MultipleHiddenInput)
-        category = forms.ModelChoiceField(Category.objects.all())
+        category = forms.ModelChoiceField(categories_for(request))
 
     form = None
     if "apply" in request.POST:
@@ -137,7 +148,7 @@ class MediaFileAdmin(ExtensionModelAdmin):
     def changelist_view(self, request, extra_context=None):
         if extra_context is None:
             extra_context = {}
-        extra_context["categories"] = Category.objects.order_by("title")
+        extra_context["categories"] = categories_for(request).order_by("title")
         return super().changelist_view(request, extra_context=extra_context)
 
     @admin.display(description=_("Preview"))
@@ -225,8 +236,14 @@ class MediaFileAdmin(ExtensionModelAdmin):
             )
         elif request.method == "POST" and "data" in request.FILES:
             try:
+                category_id = request.POST.get("category")
+                if (
+                    category_id
+                    and not categories_for(request).filter(pk=int(category_id)).exists()
+                ):
+                    raise Category.DoesNotExist
                 count = import_zipfile(
-                    request.POST.get("category"),
+                    category_id,
                     overwrite,
                     request.FILES["data"],
                     # Categories of an export need their own permission

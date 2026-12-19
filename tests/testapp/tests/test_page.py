@@ -25,6 +25,7 @@ from django.utils.safestring import mark_safe
 from mptt.exceptions import InvalidMove
 
 from feincms import settings as feincms_settings
+from feincms.admin.filters import ParentFieldListFilter
 from feincms.content.application.models import ApplicationContent, app_reverse
 from feincms.contents import RawContent
 from feincms.context_processors import add_page_if_missing
@@ -1671,6 +1672,42 @@ class PagesTestCase(TestCase):
         self.assertEqual(
             self.client.get("/admin/page/page/add/?parent=2").status_code, 200
         )
+
+    def test_pages_hidden_by_admin_queryset(self):
+        self.create_default_page_set()
+        page = Page.objects.get(pk=1)
+        page.rawcontent_set.create(region="main", ordering=0, text="Hidden content")
+        self.login()
+
+        def parent_choices():
+            response = self.client.get("/admin/page/page/")
+            (spec,) = [
+                spec
+                for spec in response.context["cl"].filter_specs
+                if isinstance(spec, ParentFieldListFilter)
+            ]
+            return [pk for pk, title in spec.lookup_choices]
+
+        def prefilled():
+            response = self.client.get("/admin/page/page/add/?parent=1")
+            return response.context["adminform"].form.initial
+
+        preview_url = f"{page.get_absolute_url()}_preview/{page.pk}/"
+        self.assertContains(self.client.get(preview_url), "Hidden content")
+        self.assertEqual(parent_choices(), [1])
+        self.assertEqual(prefilled()["parent"], "1")
+
+        # Extensions wrap the instance's get_queryset
+        modeladmin = admin.site._registry[Page]
+        get_queryset = modeladmin.get_queryset
+        with mock.patch.object(
+            modeladmin,
+            "get_queryset",
+            lambda request: get_queryset(request).exclude(pk=1),
+        ):
+            self.assertEqual(self.client.get(preview_url).status_code, 404)
+            self.assertEqual(parent_choices(), [])
+            self.assertNotIn("parent", prefilled())
 
     def test_add_translation(self):
         self.create_default_page_set()

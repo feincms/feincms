@@ -51,14 +51,19 @@ class ParentFieldListFilter(LookupChoicesMixin, ChoicesFieldListFilter):
     def __init__(self, field, request, params, model, model_admin, field_path=None):
         super().__init__(field, request, params, model, model_admin, field_path)
 
+        # Only pages the user may see in this admin
+        queryset = model_admin.get_queryset(request)
         parent_ids = (
-            model.objects.exclude(parent=None)
+            queryset.exclude(parent=None)
             .values_list("parent__id", flat=True)
             .order_by("parent__id")
             .distinct()
         )
-        parents = model.objects.filter(pk__in=parent_ids).values_list(
-            "pk", "title", "level"
+        parents = (
+            queryset.filter(pk__in=parent_ids)
+            # The admin's ordering may differ, keep the tree's
+            .order_by(model._mptt_meta.tree_id_attr, model._mptt_meta.left_attr)
+            .values_list("pk", "title", "level")
         )
         self.lookup_choices = [
             (
@@ -83,17 +88,25 @@ class CategoryFieldListFilter(LookupChoicesMixin, ChoicesFieldListFilter):
     my_model_field.category_filter = True
     """
 
-    def __init__(self, field, *args, **kwargs):
-        super().__init__(field, *args, **kwargs)
+    def __init__(self, field, request, params, model, model_admin, field_path=None):
+        super().__init__(field, request, params, model, model_admin, field_path)
 
         # Restrict results to categories which are actually in use:
         related_model = field.remote_field.model
         related_name = field.related_query_name()
 
+        # Only categories the user may see in the admin, if it has one for them
+        related_admin = model_admin.admin_site._registry.get(related_model)
+        categories = (
+            related_admin.get_queryset(request)
+            if related_admin
+            else related_model._default_manager.all()
+        )
+
         self.lookup_choices = sorted(
             (
                 (i.pk, f"{i} ({i._related_count})")
-                for i in related_model.objects.annotate(
+                for i in categories.annotate(
                     _related_count=Count(related_name)
                 ).exclude(_related_count=0)
             ),

@@ -8,12 +8,14 @@ import warnings
 import zipfile
 from unittest import mock
 
+from django.contrib import admin
 from django.contrib.auth.models import Permission, User
 from django.contrib.sites.models import Site
 from django.core.files.storage import InMemoryStorage, default_storage
 from django.test import TestCase, override_settings
 
 from feincms import settings as feincms_settings
+from feincms.admin.filters import CategoryFieldListFilter
 from feincms.module.medialibrary.forms import MediaFileAdminForm
 from feincms.module.medialibrary.models import Category, MediaFile
 from feincms.module.medialibrary.zip import (
@@ -625,6 +627,74 @@ class MediaLibraryBulkUploadPermissionsTest(TestCase):
             self.assertRaises(RuntimeError),
         ):
             self.upload("content")
+
+
+class MediaLibraryHiddenCategoriesTest(TestCase):
+    def setUp(self):
+        self.media_root = tempfile.mkdtemp()
+        media_root = override_settings(MEDIA_ROOT=self.media_root)
+        media_root.enable()
+        self.addCleanup(media_root.disable)
+        self.addCleanup(shutil.rmtree, self.media_root)
+
+        self.client.force_login(
+            User.objects.create_superuser("admin", "admin@example.com", "pw")
+        )
+        self.visible = Category.objects.create(title="Visible", slug="visible")
+        self.hidden = Category.objects.create(title="Hidden", slug="hidden")
+        self.mediafile = MediaFile.objects.create(file="somefile.txt")
+        self.mediafile.categories.set([self.visible, self.hidden])
+
+        category_admin = admin.site._registry[Category]
+        get_queryset = category_admin.get_queryset
+        hide = mock.patch.object(
+            category_admin,
+            "get_queryset",
+            lambda request: get_queryset(request).exclude(pk=self.hidden.pk),
+        )
+        hide.start()
+        self.addCleanup(hide.stop)
+
+    def test_bulk_upload(self):
+        for category, expected in [(self.hidden, 0), (self.visible, 1)]:
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w") as z:
+                z.writestr(f"{category.slug}.txt", "content")
+            buf.seek(0)
+            buf.name = "upload.zip"
+            self.client.post(
+                "/admin/medialibrary/mediafile/mediafile-bulk-upload/",
+                {"data": buf, "category": category.pk},
+            )
+            self.assertEqual(
+                MediaFile.objects.filter(file__endswith=f"{category.slug}.txt").count(),
+                expected,
+            )
+
+    def test_changelist(self):
+        response = self.client.get("/admin/medialibrary/mediafile/")
+        self.assertEqual(list(response.context["categories"]), [self.visible])
+        (spec,) = [
+            spec
+            for spec in response.context["cl"].filter_specs
+            if isinstance(spec, CategoryFieldListFilter)
+        ]
+        self.assertEqual([pk for pk, title in spec.lookup_choices], [self.visible.pk])
+
+    def test_assign_category(self):
+        other = MediaFile.objects.create(file="other.txt")
+        for category in [self.hidden, self.visible]:
+            self.client.post(
+                "/admin/medialibrary/mediafile/",
+                {
+                    "action": "assign_category",
+                    "_selected_action": [other.pk],
+                    "index": 0,
+                    "category": category.pk,
+                    "apply": 1,
+                },
+            )
+        self.assertEqual(list(other.categories.all()), [self.visible])
 
 
 class MediaFileOverwriteTest(TestCase):
