@@ -1749,6 +1749,26 @@ class PagesTestCase(TestCase):
             ["Hello"],
         )
 
+    def test_symlink_permissions(self):
+        self.create_default_page_set()
+        user = User.objects.create_user("editor", password="editor", is_staff=True)
+
+        for slug, permissions, symlinked_page_id in [
+            ("add-only", ["add_page", "view_page"], None),
+            ("may-change", ["add_page", "change_page"], 1),
+        ]:
+            user.user_permissions.set(
+                Permission.objects.filter(
+                    codename__in=permissions, content_type__app_label="page"
+                )
+            )
+            # A fresh instance, the permissions are cached
+            self.client.force_login(User.objects.get(pk=user.pk))
+            self.create_page_through_admin(slug, slug=slug, symlinked_page=1)
+            self.assertEqual(
+                Page.objects.get(slug=slug).symlinked_page_id, symlinked_page_id
+            )
+
     def test_27_cached_url_clash(self):
         self.create_default_page_set()
 

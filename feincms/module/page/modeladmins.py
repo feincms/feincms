@@ -80,10 +80,16 @@ class PageAdmin(item_editor.ItemEditor, tree_editor.TreeEditor):
     )
 
     def get_readonly_fields(self, request, obj=None):
-        readonly = super().get_readonly_fields(request, obj=obj)
+        readonly = tuple(super().get_readonly_fields(request, obj=obj))
         if not settings.FEINCMS_SINGLETON_TEMPLATE_CHANGE_ALLOWED:
             if obj and obj.template and obj.template.singleton:
-                return tuple(readonly) + ("template_key",)
+                readonly += ("template_key",)
+        # A symlink publishes the content of another page, whatever its state
+        # or site: only users who may change pages may set one.
+        if hasattr(self.model, "symlinked_page") and not self.has_change_permission(
+            request
+        ):
+            readonly += ("symlinked_page",)
         return readonly
 
     def get_form(self, *args, **kwargs):

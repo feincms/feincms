@@ -22,6 +22,11 @@ this version (preview, copying content to translations and symlinks).
   enough to copy every content of any page, inactive or of another site,
   into a new active page. ``copy_content_from()`` takes ``content_types``
   to copy only some content types.
+- **Security:** Only users with the permission to change pages may set
+  ``symlinked_page`` (symlinks extension), the field is read-only for the
+  others. A symlink shows the content of the linked page whether it is active
+  or not and whichever site it belongs to, so the permission to add pages
+  was enough to publish any page's content.
 - **Backwards incompatible:** The ``TreeEditor`` is now built on
   django-mptt's ``DraggableMPTTAdmin`` (it requires django-mptt 0.23.1 or
   better). The drag and drop, collapsing and keyboard navigation code
