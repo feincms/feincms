@@ -340,7 +340,9 @@ class TreeEditor(ExtensionModelAdmin, DraggableMPTTAdmin):
             return HttpResponseBadRequest(f"not a valid attribute {attr}")
 
         try:
-            obj = self.model._default_manager.get(pk=item_id)
+            # Through the admin's queryset, like the change view: objects it
+            # hides can't be toggled either.
+            obj = self.get_queryset(request).get(pk=item_id)
         except self.model.DoesNotExist:
             return HttpResponseNotFound("Object does not exist")
 

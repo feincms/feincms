@@ -11,7 +11,8 @@ in this version.
 
 Thanks to Abdullah Bin Shawon for reporting the permission problems fixed in
 this version (preview, copying content to translations and symlinks), and to
-@elit3pwner for reporting the media library's ZIP import creating categories.
+@elit3pwner for reporting the media library's ZIP import creating categories
+and the tree editor toggling booleans of hidden objects.
 
 - Dropped support for Django 4.2. Django 5.2 or better is required now.
 - **Security:** The preview (``feincms.contrib.preview``) requires the
@@ -32,6 +33,10 @@ this version (preview, copying content to translations and symlinks), and to
   an export if the user may add categories; otherwise the files are only added
   to the categories which exist already. ``import_zipfile()`` takes
   ``create_categories``.
+- **Security:** The tree editor's boolean toggles (e.g. ``active`` and
+  ``in_navigation``) look up the object through the admin's ``get_queryset()``,
+  like the change view; before, objects hidden from a user by a custom
+  ``get_queryset()`` could be toggled by their pk.
 - **Backwards incompatible:** The ``TreeEditor`` is now built on
   django-mptt's ``DraggableMPTTAdmin`` (it requires django-mptt 0.24 or
   better). The drag and drop, collapsing and keyboard navigation code

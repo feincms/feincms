@@ -574,6 +574,27 @@ class PagesTestCase(TestCase):
             )
         )
 
+    def test_07_tree_editor_toggle_boolean_hidden(self):
+        self.create_default_page_set()
+        self.login()
+
+        # Pages hidden by the admin's queryset can't be toggled
+        # Extensions wrap the instance's get_queryset
+        modeladmin = admin.site._registry[Page]
+        get_queryset = modeladmin.get_queryset
+        with mock.patch.object(
+            modeladmin,
+            "get_queryset",
+            lambda request: get_queryset(request).exclude(pk=1),
+        ):
+            response = self.client.post(
+                "/admin/page/page/",
+                {"cmd": "toggle_boolean", "item_id": 1, "attr": "in_navigation"},
+                headers={"x-requested-with": "XMLHttpRequest"},
+            )
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(Page.objects.get(pk=1).in_navigation, False)
+
     def test_07_tree_editor_invalid_ajax(self):
         self.login()
         self.assertContains(
