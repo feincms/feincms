@@ -5,6 +5,10 @@ on:
     tags:
       - "*"
 
+# Only read the repository; jobs needing more ask for it themselves.
+permissions:
+  contents: read
+
 jobs:
   build:
     name: Build distribution

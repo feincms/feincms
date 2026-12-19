@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
 
+# Only read the repository; jobs needing more ask for it themselves.
+permissions:
+  contents: read
+
 jobs:
   tests:
     name: Python ${{ matrix.python-version }}

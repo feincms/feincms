@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
 
+# Only read the repository; jobs needing more ask for it themselves.
+permissions:
+  contents: read
+
 jobs:
   e2e-tests:
     name: E2E Tests (Python 3.13, Django 5.2)
