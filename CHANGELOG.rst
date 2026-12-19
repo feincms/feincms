@@ -33,7 +33,7 @@ this version (preview, copying content to translations and symlinks), and to
   to the categories which exist already. ``import_zipfile()`` takes
   ``create_categories``.
 - **Backwards incompatible:** The ``TreeEditor`` is now built on
-  django-mptt's ``DraggableMPTTAdmin`` (it requires django-mptt 0.23.1 or
+  django-mptt's ``DraggableMPTTAdmin`` (it requires django-mptt 0.24 or
   better). The drag and drop, collapsing and keyboard navigation code
   comes from django-mptt; FeinCMS keeps the
   editable booleans, object permissions, ``indented_short_title`` and the

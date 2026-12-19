@@ -241,11 +241,9 @@ class BasePage(create_base_model(MPTTModel), ContentModelMixin):
         super().__init__(*args, **kwargs)
         # Cache a copy of the loaded _cached_url value so we can reliably
         # determine whether it has been changed in the save handler. Read it
-        # from __dict__: accessing a deferred _cached_url would load it, and
-        # Model.refresh_from_db() (called by django-mptt's save() before moving
-        # a node) would then copy the stale database value over the URL
-        # save() just computed. A deferred value counts as unknown (None), so
-        # save() updates the descendants.
+        # from __dict__, so that only() and defer() querysets don't load it
+        # with one extra query per page. A deferred value counts as unknown
+        # (None), so save() updates the descendants.
         self._original_cached_url = self.__dict__.get("_cached_url")
 
     def save(self, *args, **kwargs):
