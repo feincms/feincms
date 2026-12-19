@@ -1709,6 +1709,18 @@ class PagesTestCase(TestCase):
             self.assertEqual(parent_choices(), [])
             self.assertNotIn("parent", prefilled())
 
+            # Hidden pages can't become the parent of new pages
+            response = self.create_page_through_admin(
+                "Below hidden", slug="below-hidden", parent=1
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("parent", response.context["adminform"].form.errors)
+            self.assertFalse(Page.objects.filter(slug="below-hidden").exists())
+
+        # Visible ones can
+        self.create_page_through_admin("Below visible", slug="below-visible", parent=1)
+        self.assertEqual(Page.objects.get(slug="below-visible").parent_id, 1)
+
     def test_add_translation(self):
         self.create_default_page_set()
         original = Page.objects.get(pk=1)

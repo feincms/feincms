@@ -92,9 +92,9 @@ class PageAdmin(item_editor.ItemEditor, tree_editor.TreeEditor):
             readonly += ("symlinked_page",)
         return readonly
 
-    def get_form(self, *args, **kwargs):
-        form = super().get_form(*args, **kwargs)
-        return partial(form, modeladmin=self)
+    def get_form(self, request, *args, **kwargs):
+        form = super().get_form(request, *args, **kwargs)
+        return partial(form, modeladmin=self, request=request)
 
     def _actions_column(self, page):
         addable = getattr(page, "feincms_addable", True)

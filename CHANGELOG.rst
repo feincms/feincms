@@ -43,6 +43,9 @@ and the tree editor toggling booleans of hidden objects.
   from ``?parent=``, the parent filter of the page list, and the categories of
   the media library's ZIP upload, "Add to category" action and category
   filter. Without a registered admin, they use the default manager as before.
+- **Security:** Pages hidden from a user by a custom ``get_queryset()`` can't
+  become the new parent of a page in the page form anymore. Pages which
+  already have such a parent can still be saved.
 - ``Page.get_translation()`` returns the original for the original's
   language instead of raising ``DoesNotExist``, so redirect pages pointing to
   a translation lead to the original in the primary language.

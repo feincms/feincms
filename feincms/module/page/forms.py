@@ -105,6 +105,9 @@ class PageAdminForm(MPTTAdminForm):
 
         # Not required, only a nice-to-have for the `redirect_to` field
         modeladmin = kwargs.pop("modeladmin", None)
+        # Both are used to check that new parents are visible in the admin
+        self._modeladmin = modeladmin
+        self._request = kwargs.pop("request", None)
         super().__init__(*args, **kwargs)
         if modeladmin and "redirect_to" in self.fields:
             # Note: Using `parent` is not strictly correct, but we can be
@@ -167,6 +170,27 @@ class PageAdminForm(MPTTAdminForm):
         # Check the parent when a page is attached to it, but don't stop
         # editing pages which are below a leaf page already
         parent = cleaned_data.get("parent")
+        if (
+            parent
+            and parent.pk != self.instance.parent_id
+            and self._modeladmin
+            and self._request
+            and not self._modeladmin.get_queryset(self._request)
+            .filter(pk=parent.pk)
+            .exists()
+        ):
+            # Same message as Django's for unknown choices: the page is hidden
+            # from the user in the admin
+            self._errors["parent"] = self.error_class(
+                [
+                    _(
+                        "Select a valid choice. That choice is not one of the"
+                        " available choices."
+                    )
+                ]
+            )
+            del cleaned_data["parent"]
+            return cleaned_data
         if (
             parent
             and parent.pk != self.instance.parent_id
