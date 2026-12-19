@@ -767,16 +767,20 @@ def create_base_model(inherit_from=models.Model):
                     f" content type for the {cls.__name__} model."
                 )
 
-        def copy_content_from(self, obj):
+        def copy_content_from(self, obj, *, content_types=None):
             """
             Copy all content blocks over to another CMS base object. (Must be
             of the same type, but this is not enforced. It will crash if you
             try to copy content from another CMS base type.) Atomic, so a
             failing copy doesn't leave half of the content behind.
+
+            ``content_types`` limits the copy to the given content types.
             """
 
+            if content_types is None:
+                content_types = self._feincms_content_types
             with transaction.atomic():
-                for cls in self._feincms_content_types:
+                for cls in content_types:
                     for content in cls.objects.filter(parent=obj):
                         new = copy_model_instance(content, exclude=("id", "parent"))
                         new.parent = self

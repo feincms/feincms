@@ -178,8 +178,16 @@ class PageAdmin(item_editor.ItemEditor, tree_editor.TreeEditor):
             original = self._translation_of(request)
             # original_translation only exists with the translations extension
             original = getattr(original, "original_translation", None)
-            if original is not None:
-                obj.copy_content_from(original)
+            # Only copy what the user may see and could have added themselves
+            if original is not None and self.has_view_permission(request, original):
+                obj.copy_content_from(
+                    original,
+                    content_types=[
+                        content_type
+                        for content_type in obj._feincms_content_types
+                        if self.can_add_content(request, content_type)
+                    ],
+                )
                 obj.save()
 
                 self.message_user(

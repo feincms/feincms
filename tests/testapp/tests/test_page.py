@@ -1709,6 +1709,46 @@ class PagesTestCase(TestCase):
             ["Hello"],
         )
 
+    def test_add_translation_permissions(self):
+        self.create_default_page_set()
+        Page.objects.get(pk=1).rawcontent_set.create(
+            region="main", ordering=0, text="Hello"
+        )
+
+        user = User.objects.create_user("editor", password="editor", is_staff=True)
+
+        def add_translation(slug, *permissions):
+            user.user_permissions.set(
+                Permission.objects.filter(
+                    codename__in=permissions, content_type__app_label="page"
+                )
+            )
+            # A fresh instance, the permissions are cached
+            self.client.force_login(User.objects.get(pk=user.pk))
+            self.create_page_through_admin(
+                slug,
+                slug=slug,
+                language="de",
+                query="?translation_of=1&language=de",
+                _copy_content_from_original="1",
+            )
+            return [
+                content.text
+                for content in Page.objects.get(slug=slug).rawcontent_set.all()
+            ]
+
+        # Users who may not see the original don't get its content
+        self.assertEqual(add_translation("add-only", "add_page"), [])
+        # Content types the user may not add aren't copied
+        self.assertEqual(
+            add_translation("no-content", "add_page", "view_page"),
+            [],
+        )
+        self.assertEqual(
+            add_translation("copied", "add_page", "view_page", "add_rawcontent"),
+            ["Hello"],
+        )
+
     def test_27_cached_url_clash(self):
         self.create_default_page_set()
 

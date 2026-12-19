@@ -16,6 +16,12 @@ this version (preview, copying content to translations and symlinks).
 - **Security:** The preview (``feincms.contrib.preview``) requires the
   permission to view or change pages; before, every staff user could preview
   every page by its pk, including inactive pages and pages of other sites.
+- **Security:** "Copy content from the original" when adding a translation
+  only copies the content of an original the user may view, and only the
+  content types the user may add. Before, the permission to add pages was
+  enough to copy every content of any page, inactive or of another site,
+  into a new active page. ``copy_content_from()`` takes ``content_types``
+  to copy only some content types.
 - **Backwards incompatible:** The ``TreeEditor`` is now built on
   django-mptt's ``DraggableMPTTAdmin`` (it requires django-mptt 0.23.1 or
   better). The drag and drop, collapsing and keyboard navigation code
