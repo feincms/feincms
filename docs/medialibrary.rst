@@ -102,6 +102,33 @@ The default image template ``content/mediafile/image.html`` demonstrates how
 the values of those fields can be retrieved and used.
 
 
+Serving uploaded files safely
+=============================
+
+The media library accepts files of any type, as it should: PDFs, office
+documents, SVG graphics and so on. Everybody with the permission to add media
+files can therefore upload HTML or SVG files containing JavaScript. If they
+are served from the site's own domain with their content type, browsers run
+that JavaScript as part of the site, with access to the cookies of everybody
+who opens the file. The same holds for every other way users can upload
+files, which is why Django's documentation on `user-uploaded content
+<https://docs.djangoproject.com/en/stable/topics/security/#user-uploaded-content>`_
+recommends:
+
+- Serving ``MEDIA_URL`` from a separate domain (not a subdomain of the
+  site), for example a storage bucket or a CDN.
+- Otherwise, letting the web server send ``X-Content-Type-Options: nosniff``
+  and ``Content-Security-Policy: sandbox`` (or
+  ``Content-Disposition: attachment``) for everything below ``MEDIA_URL``.
+
+``django.views.static.serve``, as used by the test app, is meant for
+development only and doesn't do either.
+
+If editors shouldn't upload some file types at all, subclass
+``MediaFileAdminForm``, reject them in ``clean_file()`` and use the form in
+your own ``MediaFileAdmin``.
+
+
 Using the media library in your own apps and content types
 ==========================================================
 
