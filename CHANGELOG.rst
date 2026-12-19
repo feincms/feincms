@@ -10,7 +10,8 @@ Thanks to Martin J. Laubach for the code review which found the problems fixed
 in this version.
 
 Thanks to Abdullah Bin Shawon for reporting the permission problems fixed in
-this version (preview, copying content to translations and symlinks).
+this version (preview, copying content to translations and symlinks), and to
+@elit3pwner for reporting the media library's ZIP import creating categories.
 
 - Dropped support for Django 4.2. Django 5.2 or better is required now.
 - **Security:** The preview (``feincms.contrib.preview``) requires the
@@ -27,6 +28,10 @@ this version (preview, copying content to translations and symlinks).
   others. A symlink shows the content of the linked page whether it is active
   or not and whichever site it belongs to, so the permission to add pages
   was enough to publish any page's content.
+- **Security:** The media library's ZIP import only creates the categories of
+  an export if the user may add categories; otherwise the files are only added
+  to the categories which exist already. ``import_zipfile()`` takes
+  ``create_categories``.
 - **Backwards incompatible:** The ``TreeEditor`` is now built on
   django-mptt's ``DraggableMPTTAdmin`` (it requires django-mptt 0.23.1 or
   better). The drag and drop, collapsing and keyboard navigation code

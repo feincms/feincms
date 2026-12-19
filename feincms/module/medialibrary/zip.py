@@ -65,10 +65,13 @@ def _is_id(value) -> bool:
     return isinstance(value, int | str)
 
 
-def _import_categories(archive_info: dict) -> dict[int | str, Category]:
+def _import_categories(
+    archive_info: dict, *, create_categories: bool
+) -> dict[int | str, Category]:
     """
     Find or create the categories listed in an export's archive comment.
     Returns a map from the categories' ids in the export to the categories.
+    Without ``create_categories``, missing categories are skipped.
     """
 
     entries = archive_info.get("categories")
@@ -97,6 +100,8 @@ def _import_categories(archive_info: dict) -> dict[int | str, Category]:
         # match. Any one of them will do.
         new_cat = Category.objects.filter(slug=cat["slug"], title=cat["title"]).first()
         if new_cat is None:
+            if not create_categories:
+                continue
             # Only newly created categories get the parent from the export;
             # existing ones are left as they are.
             parent = cat.get("parent")
@@ -234,7 +239,11 @@ def _import_entry(
 
 
 def import_zipfile(
-    category_id: int | str | None, overwrite: bool, data: IO[bytes]
+    category_id: int | str | None,
+    overwrite: bool,
+    data: IO[bytes],
+    *,
+    create_categories: bool = True,
 ) -> int:
     """
     Import a collection of media files from a zip file.
@@ -243,6 +252,8 @@ def import_zipfile(
         files will have added (e.g. category "newly uploaded files")
     overwrite: attempt to overwrite existing files. This might
         not work with non-trivial storage handlers
+    create_categories: create the categories of an export which don't
+        exist yet; if false, files are only added to existing categories
 
     Missing or malformed metadata of an export is skipped instead of aborting
     the import. (A transaction wouldn't make a failed import atomic anyway:
@@ -260,7 +271,11 @@ def import_zipfile(
 
         # If meta information, do we need to create any categories?
         # Also build translation map for category ids.
-        category_id_map = _import_categories(archive_info) if is_export_file else {}
+        category_id_map = (
+            _import_categories(archive_info, create_categories=create_categories)
+            if is_export_file
+            else {}
+        )
 
         return sum(
             _import_entry(

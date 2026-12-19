@@ -555,6 +555,49 @@ class MediaLibraryBulkUploadPermissionsTest(TestCase):
         with MediaFile.objects.get(file="dir/a.txt").file.open("rb") as f:
             self.assertEqual(f.read(), b"replaced")
 
+    def test_creating_categories_requires_permission(self):
+        Category.objects.create(title="Existing", slug="existing")
+
+        def upload_export(name):
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w") as z:
+                z.comment = json.dumps(
+                    {
+                        "export_magic": export_magic,
+                        "categories": [
+                            {"id": 1, "title": "Existing", "slug": "existing"},
+                            {"id": 2, "title": "New", "slug": "new"},
+                        ],
+                    }
+                ).encode()
+                info = zipfile.ZipInfo(name)
+                info.comment = json.dumps({"categories": [1, 2]}).encode()
+                z.writestr(info, "content")
+            buf.seek(0)
+            buf.name = "export.zip"
+            self.client.post(
+                "/admin/medialibrary/mediafile/mediafile-bulk-upload/",
+                {"data": buf},
+            )
+            return sorted(
+                MediaFile.objects.get(file__endswith=name).categories.values_list(
+                    "slug", flat=True
+                )
+            )
+
+        # Existing categories are assigned, missing ones aren't created
+        self.assertEqual(upload_export("first.txt"), ["existing"])
+        self.assertFalse(Category.objects.filter(slug="new").exists())
+
+        self.user.user_permissions.add(
+            Permission.objects.get(
+                content_type__app_label="medialibrary", codename="add_category"
+            )
+        )
+        self.user = User.objects.get(pk=self.user.pk)  # Drop the permission cache
+        self.client.force_login(self.user)
+        self.assertEqual(upload_export("second.txt"), ["existing", "new"])
+
     def test_import_errors(self):
         def message(response):
             # Unread messages of earlier requests are still there, too

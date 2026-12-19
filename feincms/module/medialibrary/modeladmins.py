@@ -229,6 +229,10 @@ class MediaFileAdmin(ExtensionModelAdmin):
                     request.POST.get("category"),
                     overwrite,
                     request.FILES["data"],
+                    # Categories of an export need their own permission
+                    create_categories=request.user.has_perm(
+                        "medialibrary.add_category"
+                    ),
                 )
                 messages.info(request, _("%d files imported") % count)
             except Category.DoesNotExist:
