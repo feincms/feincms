@@ -6,6 +6,12 @@ Change log
 Next version
 ~~~~~~~~~~~~
 
+- ``feincms.utils.get_object()`` no longer raises ``ValueError`` from
+  ``rindex()`` for paths without a dot (or ``TypeError`` for relative
+  paths) when the object cannot be imported; such paths now fail like
+  other unimportable paths and return ``None`` with
+  ``fail_silently=True``.
+
 27.0 (2026-12-20)
 ~~~~~~~~~~~~~~~~~
 

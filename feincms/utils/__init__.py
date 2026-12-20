@@ -25,13 +25,17 @@ def get_object(path, fail_silently=False):
 
     try:
         return import_module(path)
-    except ImportError:
+    except (ImportError, TypeError, ValueError):
+        if "." not in path:
+            if fail_silently:
+                return None
+            raise
         try:
             dot = path.rindex(".")
             mod, fn = path[:dot], path[dot + 1 :]
 
             return getattr(import_module(mod), fn)
-        except (AttributeError, ImportError):
+        except (AttributeError, ImportError, TypeError, ValueError):
             if not fail_silently:
                 raise
 

@@ -74,6 +74,14 @@ class UtilsTest(TestCase):
 
         self.assertEqual(get_object, get_object("feincms.utils.get_object"))
 
+        # A path without a dot cannot be split into module and attribute;
+        # it should fail like any other unimportable path instead of
+        # raising ValueError from rindex(), also with fail_silently.
+        self.assertRaises(ImportError, lambda: get_object("does_not_exist"))
+        self.assertIsNone(get_object("does_not_exist", fail_silently=True))
+        self.assertIsNone(get_object("", fail_silently=True))
+        self.assertIsNone(get_object(".does_not_exist", fail_silently=True))
+
     def test_shorten_string(self):
         string = shorten_string(
             "Der Wolf und die Grossmutter assen im Wald zu mittag", 15, ellipsis="_"
