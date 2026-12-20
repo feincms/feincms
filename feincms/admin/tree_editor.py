@@ -447,6 +447,14 @@ class TreeEditor(ExtensionModelAdmin, DraggableMPTTAdmin):
 
     def move_node(self, request, cut_item, pasted_on, position):
         new_parent = pasted_on if position == "last-child" else pasted_on.parent
+        # Moving next to a node puts the node below that node's parent, which
+        # has to be in the admin's queryset too (released versions of
+        # django-mptt don't check this)
+        if (
+            new_parent is not None
+            and not self.get_queryset(request).filter(pk=new_parent.pk).exists()
+        ):
+            raise InvalidMove(_("No permission"))
         if (
             new_parent is not None
             and new_parent.pk

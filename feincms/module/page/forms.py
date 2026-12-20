@@ -167,30 +167,34 @@ class PageAdminForm(MPTTAdminForm):
         if sites_is_installed and "site" in cleaned_data:
             active_pages = active_pages.filter(site=cleaned_data["site"])
 
+        # Pages hidden from the user in the admin can't become the parent,
+        # the symlinked page (which publishes its content) or the original of
+        # a page. Pages which already point to such a page can still be saved.
+        if self._modeladmin and self._request:
+            visible = self._modeladmin.get_queryset(self._request)
+            for field in ["parent", "symlinked_page", "translation_of"]:
+                page = cleaned_data.get(field)
+                if (
+                    page
+                    and page.pk != getattr(self.instance, f"{field}_id", None)
+                    and not visible.filter(pk=page.pk).exists()
+                ):
+                    # Same message as Django's for unknown choices
+                    self._errors[field] = self.error_class(
+                        [
+                            _(
+                                "Select a valid choice. That choice is not one of"
+                                " the available choices."
+                            )
+                        ]
+                    )
+                    del cleaned_data[field]
+            if self._errors:
+                return cleaned_data
+
         # Check the parent when a page is attached to it, but don't stop
         # editing pages which are below a leaf page already
         parent = cleaned_data.get("parent")
-        if (
-            parent
-            and parent.pk != self.instance.parent_id
-            and self._modeladmin
-            and self._request
-            and not self._modeladmin.get_queryset(self._request)
-            .filter(pk=parent.pk)
-            .exists()
-        ):
-            # Same message as Django's for unknown choices: the page is hidden
-            # from the user in the admin
-            self._errors["parent"] = self.error_class(
-                [
-                    _(
-                        "Select a valid choice. That choice is not one of the"
-                        " available choices."
-                    )
-                ]
-            )
-            del cleaned_data["parent"]
-            return cleaned_data
         if (
             parent
             and parent.pk != self.instance.parent_id

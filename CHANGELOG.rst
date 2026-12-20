@@ -46,8 +46,11 @@ files.
   the media library's ZIP upload, "Add to category" action and category
   filter. Without a registered admin, they use the default manager as before.
 - **Security:** Pages hidden from a user by a custom ``get_queryset()`` can't
-  become the new parent of a page in the page form anymore. Pages which
-  already have such a parent can still be saved.
+  become the new parent of a page anymore, neither in the page form nor by
+  moving a page next to their children in the tree editor, and they can't
+  become the symlinked page (which publishes their content) or the original
+  of a translation. Pages which already point to such a page can still be
+  saved.
 - **Security:** The media library's ZIP import with "overwrite" only replaces
   media files of the media file admin's ``get_queryset()``; an entry whose path
   belongs to a media file hidden from the user is imported as a new media file

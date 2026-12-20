@@ -382,6 +382,10 @@ class PagesTestCase(TestCase):
         with (
             mock.patch.object(Page._meta, "default_manager", manager),
             mock.patch.object(Page, "save", record_save),
+            # An admin showing the pages the default manager hides
+            mock.patch.object(
+                model_admin, "get_queryset", lambda request: Page._base_manager.all()
+            ),
         ):
             model_admin.move_node(None, child, p2, "last-child")
 
@@ -1716,6 +1720,32 @@ class PagesTestCase(TestCase):
             self.assertEqual(response.status_code, 200)
             self.assertIn("parent", response.context["adminform"].form.errors)
             self.assertFalse(Page.objects.filter(slug="below-hidden").exists())
+
+            # ... nor the symlinked page or the original of a translation
+            for field in ["symlinked_page", "translation_of"]:
+                with self.subTest(field=field):
+                    slug = field.replace("_", "-")
+                    response = self.create_page_through_admin(
+                        slug, slug=slug, language="de", **{field: 1}
+                    )
+                    self.assertEqual(response.status_code, 200)
+                    self.assertIn(field, response.context["adminform"].form.errors)
+                    self.assertFalse(Page.objects.filter(slug=slug).exists())
+
+            # ... nor the new parent of a page moved next to its children
+            other = self.create_page("Other")
+            response = self.client.post(
+                "/admin/page/page/",
+                {
+                    "cmd": "move_node",
+                    "cut_item": other.pk,
+                    "pasted_on": 2,
+                    "position": "left",
+                },
+            )
+            self.assertContains(response, "FAIL, invalid move.")
+            other.refresh_from_db()
+            self.assertIsNone(other.parent_id)
 
         # Visible ones can
         self.create_page_through_admin("Below visible", slug="below-visible", parent=1)
