@@ -251,7 +251,7 @@ Features
 --------
 
 - **Backwards incompatible:** The ``TreeEditor`` is now built on
-  django-mptt's ``DraggableMPTTAdmin`` (it requires django-mptt 0.24 or
+  django-mptt's ``DraggableMPTTAdmin`` (it requires django-mptt 0.25 or
   better). The drag and drop, collapsing and keyboard navigation code
   comes from django-mptt; FeinCMS keeps the
   editable booleans, object permissions, ``indented_short_title`` and the

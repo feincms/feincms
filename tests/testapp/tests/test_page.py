@@ -382,10 +382,6 @@ class PagesTestCase(TestCase):
         with (
             mock.patch.object(Page._meta, "default_manager", manager),
             mock.patch.object(Page, "save", record_save),
-            # An admin showing the pages the default manager hides
-            mock.patch.object(
-                model_admin, "get_queryset", lambda request: Page._base_manager.all()
-            ),
         ):
             model_admin.move_node(None, child, p2, "last-child")
 
@@ -1743,7 +1739,7 @@ class PagesTestCase(TestCase):
                     "position": "left",
                 },
             )
-            self.assertContains(response, "FAIL, invalid move.")
+            self.assertContains(response, "FAIL, no permission.")
             other.refresh_from_db()
             self.assertIsNone(other.parent_id)
 
