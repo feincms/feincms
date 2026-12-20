@@ -557,6 +557,34 @@ class MediaLibraryBulkUploadPermissionsTest(TestCase):
         with MediaFile.objects.get(file="dir/a.txt").file.open("rb") as f:
             self.assertEqual(f.read(), b"replaced")
 
+    def test_overwrite_keeps_media_files_hidden_by_get_queryset(self):
+        import_zipfile(None, True, self.zipfile_with("original"))
+        hidden = MediaFile.objects.get()
+        self.user.user_permissions.add(
+            *Permission.objects.filter(
+                content_type__app_label="medialibrary",
+                codename__in=["change_mediafile", "delete_mediafile"],
+            )
+        )
+        model_admin = admin.site._registry[MediaFile]
+        get_queryset = model_admin.get_queryset
+        with mock.patch.object(
+            model_admin,
+            "get_queryset",
+            lambda request: get_queryset(request).exclude(pk=hidden.pk),
+        ):
+            self.upload("replaced", overwrite="on")
+
+        hidden.refresh_from_db()
+        self.assertEqual(hidden.file.name, "dir/a.txt")
+        with hidden.file.open("rb") as f:
+            self.assertEqual(f.read(), b"original")
+        # The entry has been imported as a new media file instead
+        new = MediaFile.objects.exclude(pk=hidden.pk).get()
+        self.assertNotEqual(new.file.name, "dir/a.txt")
+        with new.file.open("rb") as f:
+            self.assertEqual(f.read(), b"replaced")
+
     def test_creating_categories_requires_permission(self):
         Category.objects.create(title="Existing", slug="existing")
 

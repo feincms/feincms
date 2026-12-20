@@ -10,9 +10,11 @@ Thanks to Martin J. Laubach for the code review which found the problems fixed
 in this version.
 
 Thanks to Abdullah Bin Shawon for reporting the permission problems fixed in
-this version (preview, copying content to translations and symlinks), and to
+this version (preview, copying content to translations and symlinks), to
 @elit3pwner for reporting the media library's ZIP import creating categories
-and the tree editor toggling booleans of hidden objects.
+and the tree editor toggling booleans of hidden objects, and to the F1Security
+Team HLML (@HLMLSAMDO) for reporting the ZIP import overwriting hidden media
+files.
 
 - Dropped support for Django 4.2. Django 5.2 or better is required now.
 - **Security:** The preview (``feincms.contrib.preview``) requires the
@@ -46,6 +48,11 @@ and the tree editor toggling booleans of hidden objects.
 - **Security:** Pages hidden from a user by a custom ``get_queryset()`` can't
   become the new parent of a page in the page form anymore. Pages which
   already have such a parent can still be saved.
+- **Security:** The media library's ZIP import with "overwrite" only replaces
+  media files of the media file admin's ``get_queryset()``; an entry whose path
+  belongs to a media file hidden from the user is imported as a new media file
+  instead. ``import_zipfile()`` takes ``mediafiles``, the media files which may
+  be replaced.
 - ``Page.get_translation()`` returns the original for the original's
   language instead of raising ``DoesNotExist``, so redirect pages pointing to
   a translation lead to the original in the primary language.

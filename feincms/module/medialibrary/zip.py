@@ -18,6 +18,7 @@ from typing import IO
 
 from django.core.files import File
 from django.core.files.base import ContentFile
+from django.db import models
 from django.template.defaultfilters import slugify
 from django.utils import timezone
 from django.utils.crypto import get_random_string
@@ -164,6 +165,7 @@ def _import_entry(
     is_export_file: bool,
     category_id_map: dict[int | str, Category],
     category: Category | None,
+    mediafiles: models.QuerySet[MediaFile],
 ) -> bool:
     """
     Import one ZIP entry as a media file. Returns ``False`` if the entry is
@@ -196,8 +198,9 @@ def _import_entry(
 
     mf = None
     if overwrite:
-        # The file field isn't unique
-        mf = MediaFile.objects.filter(file=target_path).first()
+        # The file field isn't unique. A media file outside of mediafiles
+        # isn't replaced; the storage saves the entry under a new name.
+        mf = mediafiles.filter(file=target_path).first()
         if mf is not None:
             mf.file.delete(save=False)
 
@@ -244,6 +247,7 @@ def import_zipfile(
     data: IO[bytes],
     *,
     create_categories: bool = True,
+    mediafiles: models.QuerySet[MediaFile] | None = None,
 ) -> int:
     """
     Import a collection of media files from a zip file.
@@ -254,6 +258,8 @@ def import_zipfile(
         not work with non-trivial storage handlers
     create_categories: create the categories of an export which don't
         exist yet; if false, files are only added to existing categories
+    mediafiles: the media files which may be overwritten, e.g. the media
+        file admin's queryset for the current user; defaults to all
 
     Missing or malformed metadata of an export is skipped instead of aborting
     the import. (A transaction wouldn't make a failed import atomic anyway:
@@ -285,6 +291,9 @@ def import_zipfile(
                 is_export_file=is_export_file,
                 category_id_map=category_id_map,
                 category=category,
+                mediafiles=(
+                    MediaFile.objects.all() if mediafiles is None else mediafiles
+                ),
             )
             for zi in z.infolist()
         )

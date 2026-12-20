@@ -25,7 +25,7 @@ from feincms.translations import admin_translationinline, lookup_translations
 from feincms.utils import shorten_string
 
 from .forms import MediaCategoryAdminForm, MediaFileAdminForm
-from .models import Category, MediaFileTranslation
+from .models import Category, MediaFile, MediaFileTranslation
 from .thumbnail import admin_thumbnail
 from .zip import import_zipfile
 
@@ -53,6 +53,17 @@ def categories_for(request):
     if category_admin is None:
         return Category.objects.all()
     return category_admin.get_queryset(request)
+
+
+def mediafiles_for(request):
+    """
+    Return the media files the user may see in the admin: through the media
+    file admin's queryset, if it is registered
+    """
+    mediafile_admin = admin.site._registry.get(MediaFile)
+    if mediafile_admin is None:
+        return MediaFile.objects.all()
+    return mediafile_admin.get_queryset(request)
 
 
 @admin.action(
@@ -250,6 +261,8 @@ class MediaFileAdmin(ExtensionModelAdmin):
                     create_categories=request.user.has_perm(
                         "medialibrary.add_category"
                     ),
+                    # Don't replace media files hidden from the user
+                    mediafiles=mediafiles_for(request),
                 )
                 messages.info(request, _("%d files imported") % count)
             except Category.DoesNotExist:
