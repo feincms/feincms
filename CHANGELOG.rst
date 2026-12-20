@@ -6,6 +6,9 @@ Change log
 Next version
 ~~~~~~~~~~~~
 
+27.0 (2026-12-20)
+~~~~~~~~~~~~~~~~~
+
 Thanks to Martin J. Laubach for the code review which found the problems fixed
 in this version.
 
