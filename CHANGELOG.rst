@@ -6,6 +6,13 @@ Change log
 Next version
 ~~~~~~~~~~~~
 
+- ``feincms.utils.get_object()`` always raises a ``ValueError`` with a helpful
+  message for strings which aren't dotted paths, even with
+  ``fail_silently=True``.
+- Pages whose navigation extension cannot be loaded log a warning now and still
+  fall back to their children. Malformed paths (without a dot or
+  relative) do not crash anymore.
+
 27.0 (2026-12-20)
 ~~~~~~~~~~~~~~~~~
 
