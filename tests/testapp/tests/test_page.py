@@ -1514,11 +1514,21 @@ class PagesTestCase(TestCase):
 
         self.assertEqual(list(page.extended_navigation()), [page2])
 
-        page.navigation_extension = (
-            "testapp.navigation_extensions.ThisExtensionDoesNotExist"
-        )
-
-        self.assertEqual(len(page.extended_navigation()), 1)
+        for path in [
+            "testapp.navigation_extensions.ThisExtensionDoesNotExist",
+            "testapp.this_module_does_not_exist.Extension",
+            "nodots",
+            ".relative",
+        ]:
+            with (
+                self.subTest(path=path),
+                self.assertLogs(
+                    "feincms.module.page.extensions.navigation", "WARNING"
+                ) as logs,
+            ):
+                page.navigation_extension = path
+                self.assertEqual(list(page.extended_navigation()), [page2])
+                self.assertIn(path, logs.output[0])
 
         page.navigation_extension = "testapp.navigation_extensions.PretenderExtension"
 

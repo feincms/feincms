@@ -23,13 +23,18 @@ def get_object(path, fail_silently=False):
     if not isinstance(path, str):
         return path
 
+    # Malformed paths are always an error, even with fail_silently=True
+    if not all(path.split(".")):
+        raise ValueError(f"{path!r} is not a dotted path")
+
     try:
         return import_module(path)
     except ImportError:
-        try:
-            dot = path.rindex(".")
-            mod, fn = path[:dot], path[dot + 1 :]
+        mod, _dot, fn = path.rpartition(".")
+        if not mod:
+            raise ValueError(f"{path!r} is not a dotted path")
 
+        try:
             return getattr(import_module(mod), fn)
         except (AttributeError, ImportError):
             if not fail_silently:

@@ -7,6 +7,7 @@ which processes, modifies or adds subnavigation entries. The bundled
 be they real Page instances or extended navigation entries.
 """
 
+import logging
 import types
 from collections import OrderedDict
 
@@ -17,6 +18,9 @@ from django.utils.translation import gettext_lazy as _
 from feincms import extensions
 from feincms._internal import monkeypatch_method
 from feincms.utils import get_object, shorten_string
+
+
+logger = logging.getLogger(__name__)
 
 
 class TypeRegistryMetaClass(type):
@@ -164,7 +168,14 @@ class Extension(extensions.Extension):
             try:
                 cls = extension._extensions[self.navigation_extension]
             except KeyError:
-                cls = get_object(self.navigation_extension, fail_silently=True)
+                try:
+                    cls = get_object(self.navigation_extension)
+                except (AttributeError, ImportError, ValueError):
+                    logger.warning(
+                        "Could not load the navigation extension %r",
+                        self.navigation_extension,
+                        exc_info=True,
+                    )
                 extension._extensions[self.navigation_extension] = cls
 
             if cls:

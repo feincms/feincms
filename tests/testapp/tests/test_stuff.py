@@ -71,6 +71,16 @@ class UtilsTest(TestCase):
     def test_get_object(self):
         self.assertRaises(AttributeError, lambda: get_object("feincms.does_not_exist"))
         self.assertRaises(ImportError, lambda: get_object("feincms.does_not_exist.fn"))
+        self.assertIsNone(get_object("feincms.does_not_exist", fail_silently=True))
+        self.assertIsNone(get_object("feincms.does_not_exist.fn", fail_silently=True))
+
+        for path in ["", "nodots", ".relative", "trailing.", "two..dots"]:
+            for fail_silently in [False, True]:
+                with (
+                    self.subTest(path=path, fail_silently=fail_silently),
+                    self.assertRaisesMessage(ValueError, "is not a dotted path"),
+                ):
+                    get_object(path, fail_silently=fail_silently)
 
         self.assertEqual(get_object, get_object("feincms.utils.get_object"))
 
