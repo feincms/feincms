@@ -106,17 +106,22 @@ def shorten_string(str, max_length=50, ellipsis=" … "):
     cut the first part off at a white space boundary instead of in mid-word.
     """
 
-    if len(str) >= max_length:
-        first_part = int(max_length * 0.6)
-        next_space = str[first_part : (max_length // 2 - first_part)].find(" ")
-        if next_space >= 0 and first_part + next_space + len(ellipsis) < max_length:
-            first_part += next_space
-        return (
-            str[:first_part]
-            + ellipsis
-            + str[-(max_length - first_part - len(ellipsis)) :]
-        )
-    return str
+    if len(str) <= max_length:
+        return str
+    if max_length <= len(ellipsis):
+        # No room for the ellipsis and any of the string; a plain
+        # truncation is the only result that honours max_length.
+        # (Slicing with a negative tail length below would return
+        # almost the whole string instead.)
+        return str[:max_length] if max_length > 0 else ""
+    first_part = int(max_length * 0.6)
+    next_space = str[first_part : (max_length // 2 - first_part)].find(" ")
+    if next_space >= 0 and first_part + next_space + len(ellipsis) < max_length:
+        first_part += next_space
+    tail_length = max_length - first_part - len(ellipsis)
+    if tail_length <= 0:
+        return str[: max_length - len(ellipsis)] + ellipsis
+    return str[:first_part] + ellipsis + str[-tail_length:]
 
 
 # ------------------------------------------------------------------------

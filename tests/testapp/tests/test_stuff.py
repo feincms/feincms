@@ -91,6 +91,13 @@ class UtilsTest(TestCase):
         self.assertEqual(string, "Badger-ger")
         self.assertEqual(len(string), 10)
 
+        # A string which already fits is returned unchanged, and even
+        # a max_length too small for the ellipsis is honoured.
+        self.assertEqual(shorten_string("Badger", 6), "Badger")
+        for max_length in range(8):
+            shortened = shorten_string("Badgerbadgerbadgerbadgerbadger", max_length)
+            self.assertLessEqual(len(shortened), max_length)
+
     def test_autotuple(self):
         t = AutoRenderTuple(
             ("content/richtext/default.html", {"content": {"text": "hello"}})

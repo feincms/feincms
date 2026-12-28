@@ -6,6 +6,10 @@ Change log
 Next version
 ~~~~~~~~~~~~
 
+- Fixed ``shorten_string`` returning almost the whole string when
+  ``max_length`` was too small for the ellipsis, and shortening strings
+  which already fit exactly.
+
 - Fixed ``page_is_active`` marking a ``PagePretender`` as active on sibling
   paths which merely share its URL as a prefix (e.g. ``/whatsup2/`` for a
   pretender at ``/whatsup``).
