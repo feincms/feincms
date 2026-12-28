@@ -495,7 +495,10 @@ def page_is_active(context, page, feincms_page=None, path=None):
     if isinstance(page, PagePretender):
         if path is None:
             path = context["request"].path_info
-        return path.startswith(page.get_absolute_url())
+        url = page.get_absolute_url().rstrip("/")
+        # Match on a path-segment boundary so that e.g. a pretender for
+        # "/whatsup" is not active on "/whatsup2/".
+        return path.rstrip("/") == url or path.startswith(url + "/")
 
     else:
         if feincms_page is None:

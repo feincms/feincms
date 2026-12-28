@@ -6,6 +6,10 @@ Change log
 Next version
 ~~~~~~~~~~~~
 
+- Fixed ``page_is_active`` marking a ``PagePretender`` as active on sibling
+  paths which merely share its URL as a prefix (e.g. ``/whatsup2/`` for a
+  pretender at ``/whatsup``).
+
 27.0 (2026-12-20)
 ~~~~~~~~~~~~~~~~~
 
