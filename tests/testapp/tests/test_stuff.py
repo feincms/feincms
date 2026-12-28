@@ -95,9 +95,7 @@ class UtilsTest(TestCase):
         # a max_length too small for the ellipsis is honoured.
         self.assertEqual(shorten_string("Badger", 6), "Badger")
         for max_length in range(8):
-            shortened = shorten_string(
-                "Badgerbadgerbadgerbadgerbadger", max_length
-            )
+            shortened = shorten_string("Badgerbadgerbadgerbadgerbadger", max_length)
             self.assertLessEqual(len(shortened), max_length)
 
     def test_autotuple(self):
