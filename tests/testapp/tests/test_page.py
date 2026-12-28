@@ -2336,6 +2336,19 @@ class PagesTestCase(TestCase):
             )
         )
 
+        # A pretender URL without a trailing slash must not match a
+        # sibling path that merely shares it as a prefix.
+        p2 = PagePretender(title="bla", slug="bla", url="/test-page/whatsup")
+        self.assertTrue(
+            feincms_page_tags.page_is_active({}, p2, path="/test-page/whatsup")
+        )
+        self.assertTrue(
+            feincms_page_tags.page_is_active({}, p2, path="/test-page/whatsup/test/")
+        )
+        self.assertFalse(
+            feincms_page_tags.page_is_active({}, p2, path="/test-page/whatsup2/")
+        )
+
     def test_41_templatecontent(self):
         page = self.create_page(active=True)
         page.templatecontent_set.create(
